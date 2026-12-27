@@ -1,259 +1,168 @@
-# Naminori Watch — 波乗り на часах
+<div align="center">
 
-Отдельное приложение для Wear OS (Samsung Galaxy Watch 5 Pro, экран 450×450,
-340 dpi ≈ 212 dp): лёгкий интерфейс Naminori и повторение карточек прямо с часов.
-Версия 0.10.0 — оформление в стиле экрана телефона (Nagi Launcher + виджет
-Naminori): чистый чёрный фон, шрифт Inter (как на домашнем экране), белые жирные
-цифры, серые подписи, оранжевая палитра Flame и тепловая карта месяца. Без часов
-и даты: на главной — сколько повторений ждёт на сегодня и выбор колоды в стиле
-Anki (дерево личных колод со счётчиками; повторяется выбранная колода вместе с
-подколодами или все колоды). Экран повторения переработан: только контент карточки
-(размер шрифта и ширина колонки подбираются замером текста под круг), маленькие
-надписи «Снова»/«Знаю» внизу и оценка свайпом: справа налево — «Знаю», слева
-направо — «Снова». На обороте фуригана стоит сверху над словом (как в японском
-тексте), а само слово крупнее. «Снова»/«Знаю» — только слова, без плашки: под
-словом мягкое круглое затемнение с прозрачным краем, текст ответа просвечивает
-рядом; зоны нажатия увеличены (86×44 dp). Фон оборота — фотография карточки
-(`rich.image`) на весь экран часов: сама фотография яркая (лишь лёгкое тоновое
-затемнение и мягкая виньетка у края), а затемнена только область за текстом
-— мягкое тёмное пятно точно по блоку текста (переключатель «Фото фоном»). Оборот всегда помещается на один экран, без
-страниц и свайпов: блоки идут в порядке чтения — слово с фуриганой, под ним
-японский контекст (пример), внизу словарная статья (перевод), перевод примера
-и заметка. Слово — самое крупное (база 19 sp), контекст меньше (11,5 sp),
-словарная часть ещё меньше и спокойнее по цвету (9,4 sp); вся колонка целиком
-автоматически подбирает масштаб под круг (от 120% с учётом настройки шрифта,
-но не мельче 88% — слово ≈17 sp, словарная часть ≈8 sp). Если ответ не влезает
-и в этом размере, он остаётся нормального размера и прокручивается пальцем
-вниз (у краёв — затухание-подсказка, внизу оставлено место над «Снова»/«Знаю»).
-Жесты одной рукой: тряска (лицо → ответ, оборот → «Знаю») и
-флик кистью (к себе → «Знаю», от себя → «Снова»; на лице — ответ); во время
-жеста сверху над счётчиком видна подсказка («Тряска ●●○», «Флик → Знаю 60%»),
-после — подтверждение («✓ Флик → Снова»); в настройках — строка проверки жестов. В повторении рядом с крестиком — шестерёнка
-настроек: размер шрифта (80–150%), жирный шрифт, фуригана сверху или снизу и
-подробная кастомизация обратной стороны (фуригана, перевод, заметка, пример,
-перевод примера). Звук: записи Anki-карточек (`audioWord`, `audioExample`) и
-синтез речи для японского текста (`/api/v1/audio`) — только на обороте
-(на лице звук не готовится и не играет), автозапуск и кнопка-динамик для повтора. Для экрана часов есть плитка «Наминори»: число
-карточек к повторению, колода и кнопка «Повторять» — одно нажатие сразу открывает
-повторение. Тонкая дуга прогресса
-по ободу (`BezelProgress`), плавные переходы между экранами, предзагрузка
-очереди (повторение открывается сразу).
-Работает самостоятельно: часы ходят в API Naminori напрямую, телефон-компаньон
-не нужен. Проверено на SM-R920 (Wear OS 5, Android 14).
+# 波乗り Naminori Watch
 
-**Офлайн-колода.** Выбранную колоду можно целиком скачать в память часов:
-очередь дня (`queue?order=stable`), все начатые карточки колоды (`queue?started=1`)
-и все их фото и записи звука (`/api/media`). Для колоды 人間合格 это 8 315 карточек
-и 2 606 файлов (≈ 50 МБ). Круглая кнопка в правом верхнем углу главной (↓ — не
-сохранена, кольцо с процентами — идёт загрузка, ✓ — сохранена) открывает панель
-«Офлайн-колода»: живой счётчик (карточки, файлы, МБ, полоса прогресса), «Отменить»,
-после загрузки — «Обновить» и «Удалить». Без сети главная сама переключается на
-сохранённую колоду («к повторению · офлайн-колода»), «Повторять» идёт по ней
-(«Снова» возвращает карточку в этой же сессии, до 2 раз), фото и записи играют с
-часов. Оценки копятся в очереди на отправку («ждут сети N»); когда сеть появилась,
-они уходят на сервер, а сохранённая колода обновляется сама. Во время загрузки
-экран не гаснет (иначе система замораживает приложение).
+**Review Naminori flashcards from your wrist.**
+A Wear OS companion for [Naminori](https://naminori.fun): today's due count, a one-screen answer, an offline deck and wrist gestures — built for a round 450×450 watch.
 
+[![Release](https://img.shields.io/github/v/release/Daii1414/naminori-watch?style=for-the-badge&label=release&color=F08A2C)](https://github.com/Daii1414/naminori-watch/releases/latest)
+[![Wear OS](https://img.shields.io/badge/wear%20os-3%2B-4285F4?style=for-the-badge&logo=wearos&logoColor=white)](#install)
+[![Kotlin](https://img.shields.io/badge/kotlin-jetpack%20compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](#build-from-source)
+
+<a href="https://github.com/Daii1414/naminori-watch/releases/latest"><img src="docs/screen-home.png" width="260" alt="Naminori Watch: today" /></a>
+
+**[Download APK](https://github.com/Daii1414/naminori-watch/releases/latest)** &nbsp;·&nbsp; [Screenshots](#screenshots) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [Offline deck](#offline-deck) &nbsp;·&nbsp; [Install](#install) &nbsp;·&nbsp; [Build](#build-from-source)
+
+</div>
+
+> 波乗り (*naminori*) means "riding waves" in Japanese — that is the name of the study app.
+> Naminori Watch is a personal companion: one glance at the watch shows how many cards are due, and a whole card fits the round screen without flipping pages.
+
+## Screenshots
+
+| Today | Front | Answer | Long answer |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screen-home.png" width="170" /> | <img src="docs/screen-front.png" width="170" /> | <img src="docs/screen-back.png" width="170" /> | <img src="docs/screen-back-photo.png" width="170" /> |
+| Due count, deck picker, offline status | Word to recall | Word → Japanese context → dictionary entry | Keeps a readable size and scrolls down |
+
+| Stats | Decks | Offline deck | Review settings |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screen-stats.png" width="170" /> | <img src="docs/screen-decks.png" width="170" /> | <img src="docs/screen-offline.png" width="170" /> | <img src="docs/screen-settings.png" width="170" /> |
+| Time, Flame heatmap, streak, goal | Anki-style deck tree with due counts | Download, refresh or delete the saved deck | Font size, furigana, blocks, gestures, photo |
+
+## Features
+
+### Today
+- Big due count for today, with a note when offline ratings are waiting for a network.
+- **Deck picker** in Anki style: all decks or one deck with its subdecks. The choice is kept in `SharedPreferences` and synced to the watch tile.
+- Orange **Review** button (becomes **Check** when nothing is due).
+- **Offline corner button**: ↓ not saved, progress ring while downloading, ✓ saved. Opens the offline deck panel.
+- Thin goal ring around the bezel; swipe left for stats.
+
+### Stats
+- Study time today vs your time goal.
+- Month **heatmap** in the Naminori Flame palette (same as the phone widget), with the month total.
+- Cards today / goal, current streak, best streak, cards waiting.
+- Refresh and Token buttons, deck progress bar, phrase of the day, offline deck block.
+
+### Decks
+- Anki-style tree: **All decks** first, then every deck with indentation by depth.
+- Exact "due now" numbers from `/api/v1/due` (a parent deck includes its subdecks).
+- The list opens scrolled to the selected deck; the selected row is highlighted with an orange dot and count.
+
+### Review card
+- Only the card content, a small counter (`1/50`) and the top buttons. Text is measured and fitted into the round screen: content corners always stay inside the circle.
+- **Front:** the word, bold and large. Tap the screen or **Show answer** to reveal. Sound is not generated or played on the front.
+- **Back**, reading order:
+  1. **Word** with furigana above it (the reading is orange, the word is the largest text).
+  2. **Japanese context** (the example sentence) right under the word.
+  3. At the bottom the **dictionary entry** (translation), the example translation and the note — smaller and calmer in colour.
+- **Normal size, scroll for long answers:** the whole column gets the largest scale that fits the circle, but never below 88% of the base size (word ≈ 17 sp, dictionary ≈ 8 sp). An answer that does not fit at that size keeps the normal size and scrolls down with a finger; soft fades at the edges hint that there is more.
+- **Photo background:** the card photo fills the round screen and stays bright; only the area right behind the text is darkened with a soft cloud, so the answer stays easy to read.
+- **Grading:** small words **Again** («Снова», rating 1) and **Know** («Знаю», rating 3) at the bottom on soft dark clouds; swipe right-to-left = Know, left-to-right = Again (the card follows the finger and the target word lights up).
+- **Wrist gestures:** shake shows the answer on the front and means Know on the back; a quick flick toward the face means Know, away means Again. A live hint at the top shows what the watch feels.
+- **Sound** (back side only): the speaker button repeats the answer sound; it plays automatically when the answer opens if auto-sound is on in your Naminori account. Anki cards use their own recordings (`audioExample`) with `/api/v1/audio` speech synthesis as a fallback.
+- The screen stays on while reviewing.
+
+### Review settings
+Gear button next to the close cross (saved immediately in `SharedPreferences`, keys `rv_*`):
+- **Font size** 80–150% in 5% steps, **Bold text**.
+- **Furigana on top** — reading above the word or under it.
+- **Wrist gestures** on/off, with a live test line (shake dots, flick percentage, last fired action).
+- Back side blocks: furigana, translation, note, example, example translation, **Photo background**.
+- Check mark or system Back closes the panel.
+
+### Done
+- Orange check ring, how many cards were reviewed in the session. If cards are still due — **Continue** with the remaining count, otherwise **Home**.
+
+### Offline deck
+- Downloads the selected deck into the watch memory: the day queue, all started cards of the deck and all their photos and audio (for the 人間合格 deck: 8 315 cards and 2 606 files, ≈ 50 MB).
+- Panel «Offline deck»: live counters (cards, files, MB, progress bar), **Cancel**, after the download **Refresh** and **Delete**. Refresh fetches only what is missing.
+- Without a network the home screen switches to the saved deck by itself; **Review** runs through the saved queue, **Again** returns the card later in the same session (up to 2 times), photos and audio play from the watch.
+- Ratings of offline reviews are queued («waiting for network N») and sent when the connection returns; then the saved deck refreshes itself.
+- The screen is kept on while downloading (otherwise the system freezes background work).
+
+### Watch tile
+- Wear Tiles tile **Naminori**: big due count, selected deck name and an orange **Review** button.
+- Tapping the tile opens the app and starts reviewing at once (`MainActivity.EXTRA_QUICK_REVIEW`); with nothing due it opens the home screen.
+- The tile reads a snapshot stored in `SharedPreferences` and refreshes it in the background via `/api/v1/due` (fresh for 30 minutes).
+- Add it on the watch: swipe left from the watch face → scroll to **Add tiles** → choose **Naminori**.
+
+## Install
+
+1. Download the APK from [Releases](https://github.com/Daii1414/naminori-watch/releases/latest) (`NaminoriWatch-0.10.0.apk`, Wear OS 3+).
+2. Install it over ADB (wireless debugging must be on):
+
+```bash
+adb connect <watch-ip>:<port>
+adb -s <watch-ip>:<port> install -r NaminoriWatch-0.10.0.apk
+adb -s <watch-ip>:<port> shell monkey -p com.nagi.naminori.watch 1
 ```
-app/src/main/java/com/nagi/naminori/watch/
-  MainActivity.kt    один экран, переключает состояния
-  AppViewModel.kt    состояние: главная, повторение, итог, токен; очередь ответов
-  NaminoriApi.kt     HTTP-клиент API v1 + разбор карточек (vocab / anki / grammar)
-  Audio.kt           звук карточки: записи /api/media и синтез /api/v1/audio,
-                     загрузка в кэш и воспроизведение (MediaPlayer)
-  Gestures.kt        жесты запястья: тряска и флик (акселерометр + гироскоп),
-                     живое состояние для подсказки на экране и проверки в настройках
-  Photo.kt           фото карточек (rich.image): загрузка в память приложения,
-                     декодирование, маленький кэш в памяти
-  Offline.kt         офлайн-колода: папка filesDir/offline/<колода> (cards.jsonl,
-                     meta.json, done.txt), MediaFiles (имена файлов фото/звука),
-                     OfflineSyncer — скачивание карточек и медиа с прогрессом
-  NaminoriTileService.kt  плитка для экрана часов (Wear Tiles): число к
-                     повторению, колода и кнопка «Повторять»
-  Models.kt          модели HomeData / Deck / Card / PendingReview / ReviewPrefs
-  Store.kt           токен, выбранная колода, офлайн-очередь оценок, настройки
-                     повторения (rv_scale, rv_bold, rv_furi_top, rv_reading,
-                     rv_meaning, rv_note, rv_example, rv_example_ru, rv_gestures,
-                     rv_photo), снимок плитки
-  Theme.kt           палитра и элементы: цвета телефона и Flame, Inter
-                     (res/font), дуга по ободу, сегментная полоса, кольцо,
-                     кнопки Pill/Circle, TextLink, шеврон, тепловая карта,
-                     StyledAnnotated (текст с вложенными стилями)
-  Screens.kt         экраны: Сегодня, Статистика, Колоды, Повторение, Итог,
-                     Токен; подбор размера и ширины текста карточки (FitBlock, fitCard)
-```
 
-## Экраны
-
-Все экраны на чистом чёрном фоне, с шрифтом Inter и тонкой дугой прогресса по
-ободу часов: на главной — прогресс цели дня, в повторении — сессии, на итоге —
-полная дуга.
-
-1. **Сегодня** — крупное число карточек к повторению на сегодня («4 557»,
-   подпись «к повторению на сегодня»; офлайн-оценки добавляются к подписи),
-   ниже — переключатель колоды в стиле Anki: «КОЛОДА / Все колоды ⌄»
-   (нажатие открывает список колод) и оранжевая кнопка «Повторять» (если долг 0 —
-   «Проверить»). В правом верхнем углу — круглая кнопка офлайн-колоды (↓ — не
-   сохранена, кольцо с процентами — идёт загрузка, ✓ — сохранена); она открывает
-   панель «Офлайн-колода»: «Скачать» / ход загрузки (карточки, файлы, МБ,
-   полоса, «Отменить») / «Сохранена · Обновить · Удалить». Внизу — точки-
-   индикатор, свайп влево открывает статистику.
-2. **Колоды** — дерево личных колод как в Anki: «Все колоды» (общий счётчик
-   ждущих), затем колоды с отступом по вложенности, названия в 1–2 строки,
-   справа — сколько ждёт сейчас по `/api/v1/due?deckId=` (подколоды входят в
-   счёт родителя). Выбранная колода подсвечена оранжевой точкой и числом.
-   Нажатие выбирает колоду и возвращает на главную; выбор хранится в
-   SharedPreferences. «Все колоды» повторяют общую очередь (слова, Anki и
-   грамматика), выбранная колода — только её карточки (`queue&deckId=`).
-3. **Статистика** — время за сегодня (и цель времени), календарь-тепловая карта
-   месяца в палитре Flame (как виджет Naminori на телефоне: «Декабрь · 24
-   карточки», яркость клетки по числу карточек), таблица «Карточки 3/30 /
-   Серия / Рекорд / Ждут»; при прокрутке — «Обновить», «Токен» (сменить токен,
-   «Отмена» или жест «назад» возвращают на главную), прогресс колоды, фраза дня и
-   блок «ОФЛАЙН-КОЛОДА» (статус, счётчик загрузки, кнопка панели).
-4. **Повторение** — только контент карточки: маленький счётчик «1/50» и крестик
-   в верхней дуге круга, текст занимает весь круг (до 184×108 dp): для каждого
-   размера шрифта замеряется текст и подбирается самая широкая колонка, углы
-   которой остаются внутри круга, поэтому слово и ответ используют верх, низ и
-   бока. Лицо: вопрос крупным жирным шрифтом (короткое слово — до 46 sp, длинный
-   вопрос уменьшается, но виден целиком, без обрезки); тап по экрану или белая
-   кнопка    «Показать ответ» (98×26 dp) открывает ответ. Ответ: слово с фуриганой сверху
-   (чтение оранжевым, слово крупнее — 19 sp в базовом размере), под ним японский
-   контекст (пример), внизу — словарная статья (перевод), перевод примера и
-   заметка (пиньинь, транскрипция) — каждый блок можно скрыть в настройках.
-   Для Anki-карточек блоки берутся из `rich` (`meaningHtml`, `noteHtml`,
-   `exampleHtml`, `exampleTranslationHtml`); если пример в `meaningHtml` повторяется,
-   он выносится наверх, а из статьи убирается; строки-заглушки «error» скрываются.
-   Колонка целиком замеряется и получает самый крупный масштаб, при котором всё
-   влезает в круг, но не мельче 88% базового (без страниц; точки убраны). Длинный
-   ответ не уменьшается, а прокручивается пальцем вниз. Внизу — маленькие текстовые «Снова» (rating 1) и
-   «Знаю» (rating 3) без кругов, на мягком круглом затемнении. Оценка свайпом: справа налево — «Знаю», слева
-   направо — «Снова»; при перетаскивании карточка сдвигается и гаснет, нужная
-   надпись подсвечивается; короткий свайп (меньше 26 dp) возвращает карточку на
-   место без оценки. Крестик или жест «назад» закрывают сессию. Экран не гаснет
-   во время повторения.
-   **Настройки повторения** (шестерёнка рядом с крестиком, хранятся в
-   SharedPreferences, ключи `rv_*`, модель `ReviewPrefs`): «Шрифт» — кнопки «−» и
-   «+» меняют размер от 80% до 150% шагом 5% (100% — авто-размер под круг; лицо
-   всегда остаётся целиком в круге; оборот тоже всегда целиком и автоматически
-   подбирает размер, шрифт задаёт только верхнюю границу);
-   «Жирный шрифт» — весь текст карточки жирным; «Фуригана сверху» — чтение над
-   словом или под ним; «Жесты запястья» — тряска и флик (под переключателем
-   строка проверки: в покое «Тряхни или мотни кистью», при движении — «Тряска
-   ●●○», «Флик → Знаю 60%», после — «✓ Тряска»); заголовок «ОБРАТНАЯ СТОРОНА»
-   и переключатели «Фуригана», «Перевод», «Заметка», «Пример», «Перевод примера»,
-   «Фото фоном» (фотография карточки на фоне оборота). Галочка или жест «назад»
-   закрывают панель, настройки сохраняются сразу.
-   **Звук:** только на обороте. На лице звук не готовится и не играет (динамика
-   вверху слева нет). На обороте вверху слева — круглая кнопка-динамик (нажатие
-   повторяет звук ответа; во время игры она оранжевая с двумя дугами, без звука у
-   карточки — тусклая). Звук играет сам при открытии ответа, если в аккаунте
-   включён автозвук (`audioAutoplay` в `/api/v1/me`). Громкость берётся из микшера
-   аккаунта (`audioMixer`: `voice` — синтез, `media` — записи карточек, общий
-   `master`). Что играет на обороте: у Anki-карточек — запись примера
-   (`audioExample`) с `/api/media/<файл>.m4a`, без токена; если записи нет —
-   синтез `GET /api/v1/audio?q=…` (MP3, до 200 знаков; для слова передаётся пара
-   `jp` + `kana`, чтобы взялась живая запись, если она есть); у словарных
-   карточек — слово (по чтению), у грамматики — вопрос и пример/ответ. Файлы
-   кэшируются в `cacheDir/audio`, поэтому повтор и следующие показы звучат сразу.
-   У китайских и английских карточек синтеза нет: играют только их записи
-   (у 4000 English Words записей нет — кнопка тусклая).
-5. **Итог** — оранжевая галочка, сколько карточек за сессию; если у выбранной
-   колоды (или у всех колод) долг ещё есть — «Продолжить» (ещё N ждут) и
-   «На главную», иначе одна кнопка «На главную». Жест «назад» тоже ведёт на
-   главную.
-6. **Токен** — первый запуск или смена токена: «Ввести токен» открывает штатный
-   ввод Wear OS (голос/клавиатура), токен проверяется запросом `overview`.
-   Сохранённый токен при редактировании не стирается.
-
-## Плитка на часах
-
-Плитка (Tile) «Наминори» для экрана часов: на чёрном фоне крупное число карточек
-к повторению, подпись, название выбранной колоды и оранжевая кнопка «Повторять»
-(та же палитра, что в приложении). Нажатие в любом месте плитки открывает
-приложение и сразу запускает повторение выбранной колоды
-(`MainActivity.EXTRA_QUICK_REVIEW`); если долг 0 — открывает главный экран. Без
-токена плитка просит ввести токен в приложении.
-
-Как поставить: на часах свайп влево от циферблата → пролистать до «Добавить
-карточки» → найти «Наминори» → нажать на превью. Плитка встаёт в начало списка
-плиток.
-
-Число плитка берёт из снимка в SharedPreferences (`Store.setTile`), который
-приложение обновляет после каждой загрузки главной и смены колоды, поэтому плитка
-показывается сразу и работает без сети. В фоне плитка сама сверяет число через
-`/api/v1/due` (для выбранной колоды или всех колод) и просит систему перерисовать
-себя, если оно изменилось; срок свежести — 30 минут. Превью для списка плиток —
-`res/drawable/tile_preview.png`.
-
-## API
-
-| Метод | Запрос | Назначение |
-|---|---|---|
-| GET | `/api/v1/overview` | серия, цель дня, остаток карточек, колода, дерево колод (`decks[]`) |
-| GET | `/api/v1/stats/today` | фраза дня |
-| GET | `/api/v1/stats?days=365` | карточки по дням для тепловой карты (`daily[].date`, `daily[].cards`) |
-| GET | `/api/v1/due` (`?deckId=<id>`) | сколько карточек ждёт сейчас: все колоды или одна колода с подколодами |
-| GET | `/api/v1/queue?type=vocab&limit=50&intervals=1&deckInfo=1&fresh=1` (`&deckId=<id>`) | слова и импорт Anki: все колоды или одна выбранная колода |
-| GET | `/api/v1/queue?type=grammar&limit=25&intervals=1&ghosts=1&examples=1&fresh=1` | грамматика и добивания |
-| POST | `/api/v1/review` | оценка: `cardId`/`ghostId`, `rating`, `elapsedMs`, `reviewedAt`, `surface: "api"` |
-| GET | `/api/v1/me` | `audioAutoplay` и `audioMixer` (громкость звука) |
-| GET | `/api/v1/audio?q=…` (`&jp=…&kana=…`) | синтез японского текста (MP3, до 200 знаков) |
-| GET | `/api/media/<файл>` | записи и картинки карточек из `rich` (без токена) |
-
-Поддерживаются все три формы элемента очереди: `kind: "vocab"`, `kind: "anki"`
-(HTML `<br>`, `<ruby>` чистятся; чтение — из `view.reading`, блоки ответа — из
-`rich`) и грамматика (`question` → `answer`).
-Оценки сначала пишутся в локальную очередь и сразу отправляются; при
-ошибке сети остаются в SharedPreferences и досылаются при следующем запуске
-или возврате на главный экран. Повтор с тем же `reviewedAt` сервер считает
-дубликатом и не сдвигает расписание второй раз. `out_of_range` повторяется
-один раз с `reviewedAt = сейчас − 60 ч`.
-
-## Токен
-
-Токен хранится только на часах (`SharedPreferences`, файл `naminori_watch`,
-бэкап приложения выключен). Два способа задать его:
-
-- на часах: экран «Токен» → «Ввести токен» → штатный ввод Wear OS;
-- по ADB (явный broadcast, обходит ограничение неявных broadcast'ов):
+3. Enter your Naminori API token: open the app → **Enter token** (Wear OS input), or send it over ADB:
 
 ```bash
 adb shell am broadcast -n com.nagi.naminori.watch/.TokenReceiver \
   -a com.nagi.naminori.watch.SET_TOKEN --es token "nmn_..."
 ```
 
-После этого приложение подхватывает токен сразу, без перезапуска.
+The token is stored only on the watch (`SharedPreferences`, file `naminori_watch`, app backup is off).
 
-## Сборка и установка
+## Build from source
 
-Нужны JDK 17+ и Android SDK (платформа 37): укажите `ANDROID_HOME` или
-`sdk.dir` в `local.properties`.
+Requirements: JDK 17+ and Android SDK platform 37. Set `ANDROID_HOME` (or `sdk.dir` in `local.properties`), then:
 
 ```bash
 ./build.sh
 # APK: app/build/outputs/apk/release/app-release.apk
-adb connect <IP часов>:<порт>
-adb -s <IP>:<порт> install -r app/build/outputs/apk/release/app-release.apk
-adb -s <IP>:<порт> shell monkey -p com.nagi.naminori.watch 1
 ```
 
-SDK 37, minSdk 30 (Wear OS 3), Compose BOM 2026.09.00, `androidx.wear:wear-input:1.2.0`,
-`androidx.wear.tiles:tiles:1.6.2` + `androidx.wear.protolayout:protolayout:1.4.2`.
-Шрифты Inter (Regular / SemiBold / Bold) лежат в `res/font`; китайские и японские
-знаки подставляются системным Noto Sans CJK. Релиз подписан локальным
-debug-keystore (личная установка).
+`compileSdk 37`, `minSdk 30` (Wear OS 3), Compose BOM 2026.09.00, `androidx.wear:wear-input:1.2.0`, `androidx.wear.tiles:tiles:1.6.2` + `androidx.wear.protolayout:protolayout:1.4.2`. Inter (Regular / SemiBold / Bold) is bundled in `res/font`; Chinese and Japanese glyphs come from the system Noto Sans CJK. Release builds are signed with the local debug keystore (personal sideload).
 
-## Чего пока нет
+## Project layout
 
-- Синтез для неяпонского текста (английский, китайский): API озвучивает только
-  японскую речь, у таких карточек играют только записи из колоды.
-- Ввод ответа текстом и оценки Hard/Easy (в приложениях Naminori их тоже нет).
-- Усложнения (Complication) для циферблата: есть плитка, но нет усложнения со счётчиком на циферблате.
-- Грамматика не делится на колоды: она приходит только в режиме «Все колоды».
-- Выбор нескольких отдельных колод сразу (сейчас — все колоды или одна колода).
-- Автоповорот экрана.
-- Синтез речи без сети: офлайн-колода хранит фото и записи звука карточек, а
-  синтезированные клипы играют, только если уже есть в памяти часов.
-- Офлайн-колода — только для выбранной колоды (или «Все колоды»); новые слова
-  сверх дневного лимита колоды в неё не входят (их выдаёт сервер).
+```
+app/src/main/java/com/nagi/naminori/watch/
+  MainActivity.kt        one activity, switches screens, keeps the screen on
+  AppViewModel.kt        state: home, review, done, token; review queue and offline sync
+  NaminoriApi.kt         API v1 client + card parsing (vocab / anki / grammar)
+  Audio.kt               card sound: deck recordings /api/media and /api/v1/audio speech
+  Gestures.kt            wrist gestures: shake and flick (accelerometer + gyroscope)
+  Photo.kt               card photos (rich.image): decode and small in-memory cache
+  Offline.kt             offline deck: filesDir/offline/<deck> (cards.jsonl, meta.json,
+                         done.txt), media file names, OfflineSyncer
+  NaminoriTileService.kt Wear Tiles tile: due count, deck and Review button
+  Models.kt              HomeData / Deck / Card / PendingReview / ReviewPrefs
+  Store.kt               token, selected deck, offline rating queue, rv_* settings, tile snapshot
+  Theme.kt               palette (black, white alpha steps, Flame), Inter, bezel arc,
+                         segmented bar, ring, buttons, chevron, heatmap
+  Screens.kt             screens: Today, Stats, Decks, Review, Done, Token; text fitting
+```
+
+## API
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/overview` | streak, daily goal, cards left, deck, deck tree (`decks[]`) |
+| GET | `/api/v1/stats/today` | phrase of the day |
+| GET | `/api/v1/stats?days=365` | cards per day for the heatmap |
+| GET | `/api/v1/due` (`?deckId=<id>`) | cards due now: all decks or one deck with subdecks |
+| GET | `/api/v1/queue?type=vocab&limit=50&intervals=1&deckInfo=1&fresh=1` (`&deckId=<id>`) | vocab and imported Anki cards |
+| GET | `/api/v1/queue?type=grammar&limit=25&intervals=1&ghosts=1&examples=1&fresh=1` | grammar |
+| POST | `/api/v1/review` | rating: `cardId`/`ghostId`, `rating`, `elapsedMs`, `reviewedAt`, `surface: "api"` |
+| GET | `/api/v1/me` | `audioAutoplay` and `audioMixer` (sound volumes) |
+| GET | `/api/v1/audio?q=…` (`&jp=…&kana=…`) | Japanese speech synthesis (MP3, up to 200 chars) |
+| GET | `/api/media/<file>` | card recordings and images from `rich` (no token) |
+
+All three queue item shapes are supported: `kind: "vocab"`, `kind: "anki"` (HTML `<br>`/`<ruby>` is cleaned; the reading comes from `view.reading`, answer blocks from `rich`) and grammar (`question` → `answer`). Ratings go to a local queue first and are sent at once; if the network is down they stay in `SharedPreferences` and are sent on the next launch or return to the home screen. A repeat with the same `reviewedAt` is a duplicate for the server. `out_of_range` is retried once with `reviewedAt = now − 60 h`.
+
+## Known limitations
+
+- Speech synthesis covers Japanese only: English and Chinese cards play their own recordings only (`4000 English Words` has none, the speaker button is dim).
+- No typed answer and no Hard/Easy ratings (Naminori itself has neither).
+- No watch-face complication yet (there is a tile).
+- Grammar is not split into decks: it arrives only in **All decks** mode.
+- No multi-deck selection (all decks or one deck).
+- No auto-rotation of the screen.
+- Offline review speech works only if the clip is already cached on the watch.
+- The offline deck is saved for one selected deck (or All decks); new cards above the daily limit are not included.
