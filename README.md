@@ -9,7 +9,7 @@ A Wear OS companion for [Naminori](https://naminori.fun): today's due count, a o
 [![Wear OS](https://img.shields.io/badge/wear%20os-3%2B-4285F4?style=for-the-badge&logo=wearos&logoColor=white)](#install)
 [![Kotlin](https://img.shields.io/badge/kotlin-jetpack%20compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](#build-from-source)
 
-<a href="https://github.com/Daii1414/naminori-watch/releases/latest"><img src="docs/screen-home.png" width="260" alt="Naminori Watch: today" /></a>
+<a href="https://github.com/Daii1414/naminori-watch/releases/latest"><img src="docs/home.png" width="260" alt="Naminori Watch: today" /></a>
 
 **[Download APK](https://github.com/Daii1414/naminori-watch/releases/latest)** &nbsp;·&nbsp; [Screenshots](#screenshots) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [Offline deck](#offline-deck) &nbsp;·&nbsp; [Install](#install) &nbsp;·&nbsp; [Build](#build-from-source)
 
@@ -22,12 +22,12 @@ A Wear OS companion for [Naminori](https://naminori.fun): today's due count, a o
 
 | Today | Front | Answer | Long answer |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screen-home.png" width="170" /> | <img src="docs/screen-front.png" width="170" /> | <img src="docs/screen-back.png" width="170" /> | <img src="docs/screen-back-photo.png" width="170" /> |
+| <img src="docs/home.png" width="170" /> | <img src="docs/front.png" width="170" /> | <img src="docs/answer.png" width="170" /> | <img src="docs/answer-long.png" width="170" /> |
 | Due count, deck picker, offline status | Word to recall | Word → Japanese context → dictionary entry | Keeps a readable size and scrolls down |
 
 | Stats | Decks | Offline deck | Review settings |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screen-stats.png" width="170" /> | <img src="docs/screen-decks.png" width="170" /> | <img src="docs/screen-offline.png" width="170" /> | <img src="docs/screen-settings.png" width="170" /> |
+| <img src="docs/stats.png" width="170" /> | <img src="docs/decks.png" width="170" /> | <img src="docs/offline.png" width="170" /> | <img src="docs/settings.png" width="170" /> |
 | Time, Flame heatmap, streak, goal | Anki-style deck tree with due counts | Download, refresh or delete the saved deck | Font size, furigana, blocks, gestures, photo |
 
 ## Features
