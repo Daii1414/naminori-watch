@@ -7,19 +7,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -28,19 +22,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -57,50 +52,50 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.wear.input.RemoteInputIntentHelper
 import androidx.wear.input.wearableExtender
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.floor
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
 import java.time.LocalDate
 import java.util.Locale
 
@@ -122,20 +117,11 @@ fun HomeScreen(state: UiState, vm: AppViewModel) {
             else HomeStatsPage(state, vm, onOffline = { showOffline = true })
         }
         BezelProgress(progress = goal, modifier = Modifier.fillMaxSize())
-        if (pager.currentPage == 0) {
-            Row(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.size(width = 14.dp, height = 4.dp).clip(RoundedCornerShape(50)).background(Accent))
-                Box(Modifier.size(4.dp).clip(CircleShape).background(Ink.copy(alpha = 0.22f)))
-            }
-        }
         if (showOffline) OfflinePanel(state, vm, onClose = { showOffline = false })
     }
 }
 
+/** Today: the number fills the top of the circle, the deck and the review button fill the rest. */
 @Composable
 private fun HomeTodayPage(state: UiState, vm: AppViewModel, onOffline: () -> Unit) {
     val home = state.home
@@ -150,7 +136,6 @@ private fun HomeTodayPage(state: UiState, vm: AppViewModel, onOffline: () -> Uni
     }
     val loading = state.queueLoading || (state.homeLoading && home == null)
     val hasDue = (due ?: 0) > 0
-    val haptic = LocalHapticFeedback.current
     val action: () -> Unit = {
         if (home == null) {
             if (!state.homeLoading) vm.refresh()
@@ -163,261 +148,265 @@ private fun HomeTodayPage(state: UiState, vm: AppViewModel, onOffline: () -> Uni
         state.homeLoading || state.queueLoading || state.deckDueLoading -> "…"
         else -> "—"
     }
-    val heroSize = when {
-        hero.length <= 5 -> 42.sp
-        hero.length == 6 -> 36.sp
-        else -> 30.sp
-    }
-
-    val deckInteraction = remember { MutableInteractionSource() }
-    val deckPressed by deckInteraction.collectIsPressedAsState()
-    val deckScale by animateFloatAsState(
-        targetValue = if (deckPressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "deckPress"
-    )
     Box(Modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(top = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        StyledText(
-            text = hero,
-            size = heroSize,
-            weight = FontWeight.Bold,
-            maxLines = 1,
-            textAlign = TextAlign.Center,
-            lineHeight = heroSize * 1.06f,
-            letterSpacing = (-0.6).sp
-        )
-        Spacer(Modifier.height(2.dp))
+        // Page dots: the very top is too narrow for anything else.
+        Row(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 13.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(width = 14.dp, height = 4.dp).clip(RoundedCornerShape(50)).background(Accent))
+            Box(Modifier.size(4.dp).clip(CircleShape).background(Ink.copy(alpha = 0.3f)))
+        }
+        HeroNumber(hero, baseline = 82f, top = 22f)
         StyledText(
             text = buildString {
-                append(if (state.homeOffline) "к повторению · офлайн-колода" else "к повторению на сегодня")
+                append(if (state.homeOffline) "офлайн" else if (state.pending > 0) "сегодня" else "повторить сегодня")
                 if (state.pending > 0) append(" · ждут сети ${state.pending}")
             },
-            size = 10.sp,
-            color = Muted,
+            size = 12.sp,
+            color = Subtle,
             maxLines = 1,
             textAlign = TextAlign.Center,
-            lineHeight = 13.sp
+            lineHeight = 15.sp,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 87.dp).width(190.dp)
         )
-        Spacer(Modifier.height(14.dp))
         // Deck selector: opens the deck list (all decks or one deck with its subdecks).
-        Column(
-            modifier = Modifier
-                .width(150.dp)
-                .height(42.dp)
-                .graphicsLayer {
-                    scaleX = deckScale
-                    scaleY = deckScale
-                }
-                .clip(RoundedCornerShape(50))
-                .background(if (deckPressed) FillHi else Fill)
-                .clickable(
-                    interactionSource = deckInteraction,
-                    indication = null
-                ) {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    vm.openDecks()
-                }
-                .padding(horizontal = 14.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            StyledText(
-                text = "КОЛОДА",
-                size = 7.5.sp,
-                color = Muted,
-                weight = FontWeight.SemiBold,
-                letterSpacing = 0.8.sp,
-                maxLines = 1,
-                lineHeight = 9.sp
-            )
-            Spacer(Modifier.height(1.dp))
+        val deckName = selected?.name ?: state.deckName ?: "Все колоды"
+        Band(top = 107f, bottom = 150f, to = 50f, onClick = { vm.openDecks() }, label = "Колода: $deckName") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(start = 15.dp, end = 9.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StyledText(
-                    text = selected?.name ?: state.deckName ?: "Все колоды",
-                    size = 11.5.sp,
-                    color = Ink,
+                    text = deckName,
+                    size = 12.5.sp,
                     weight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    lineHeight = 14.sp,
+                    maxLines = 2,
+                    lineHeight = 15.5.sp,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(6.dp))
                 Chevron(color = Subtle)
             }
         }
-        Spacer(Modifier.height(12.dp))
+        OfflineBand(state, onOffline)
         val label = when {
             state.queueLoading -> "Загрузка…"
             hasDue -> "Повторять"
             home == null -> if (state.homeLoading) "Загрузка…" else "Обновить"
             else -> "Проверить"
         }
-        PillButton(
-            text = label,
+        Band(
+            top = 153f,
+            bottom = 207f,
             onClick = action,
+            label = label,
             enabled = !loading,
-            modifier = Modifier.width(128.dp),
-            height = 42.dp,
-            background = if (hasDue) Accent else FillHi,
-            foreground = if (hasDue) OnAccent else Ink,
-            textSize = 14.sp
-        )
+            color = if (hasDue && !loading) Accent else PlateHi
+        ) {
+            StyledText(
+                text = label,
+                size = 19.sp,
+                weight = FontWeight.Bold,
+                color = if (hasDue && !loading) OnAccent else Ink,
+                maxLines = 1,
+                lineHeight = 23.sp,
+                modifier = Modifier.padding(bottom = 9.dp)
+            )
+        }
     }
-        OfflineCornerButton(
-            state = state,
-            onClick = onOffline,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 26.dp)
-        )
+}
+
+/** The largest number whose digits still fit under the arc of the ring; [baseline] and [top] in dp. */
+@Composable
+private fun HeroNumber(text: String, baseline: Float, top: Float) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fit = remember(text, density, baseline, top) {
+        var size = 80f
+        while (true) {
+            val r = measurer.measure(
+                text = AnnotatedString(text),
+                style = TextStyle(
+                    color = Ink,
+                    fontSize = with(density) { size.dp.toSp() },
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.02).em,
+                    fontFamily = Inter
+                ),
+                softWrap = false,
+                maxLines = 1
+            )
+            val digitTop = baseline - size * 0.73f
+            val half = r.size.width / density.density / 2f
+            if (size <= 28f || (digitTop >= top && half <= halfChord(digitTop) - 3f)) return@remember r
+            size -= 2f
+        }
+        @Suppress("UNREACHABLE_CODE")
+        error("unreachable")
     }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .semantics { contentDescription = text }
+            .drawBehind {
+                drawText(fit, topLeft = Offset((size.width - fit.size.width) / 2f, baseline.dp.toPx() - fit.firstBaseline))
+            }
+    )
 }
 
 @Composable
 private fun HomeStatsPage(state: UiState, vm: AppViewModel, onOffline: () -> Unit) {
     val home = state.home
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 22.dp, bottom = 34.dp, start = 20.dp, end = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (home == null) {
-            Spacer(Modifier.height(26.dp))
+    if (home == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (state.homeLoading) {
-                Spinner(Modifier.size(28.dp))
+                Spinner(Modifier.size(40.dp))
             } else {
-                StyledText(state.error ?: "Нет данных", size = 10.sp, color = Muted, textAlign = TextAlign.Center, maxLines = 2)
-                Spacer(Modifier.height(10.dp))
-                PillButton("Обновить", onClick = { vm.refresh() }, modifier = Modifier.width(96.dp), height = 40.dp, textSize = 11.5.sp)
+                StyledText(
+                    state.error ?: "Нет данных",
+                    size = 13.sp,
+                    color = Subtle,
+                    textAlign = TextAlign.Center,
+                    maxLines = 4,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.width(164.dp)
+                )
+                Band(top = 153f, bottom = 207f, onClick = { vm.refresh() }, label = "Обновить", color = PlateHi) {
+                    StyledText("Обновить", size = 17.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(bottom = 9.dp))
+                }
             }
-            return@Column
         }
+        return
+    }
+    CircleScroll(top = 17f, bottom = 34f) {
         StyledText(
             text = formatDuration(home.timeTodayMs),
-            size = 29.sp,
+            size = 28.sp,
             weight = FontWeight.Bold,
             maxLines = 1,
             textAlign = TextAlign.Center,
-            lineHeight = 33.sp,
-            letterSpacing = (-0.3).sp
+            lineHeight = 32.sp,
+            letterSpacing = (-0.3).sp,
+            modifier = Modifier.hugCircle()
         )
         StyledText(
-            text = if (home.timeGoalMs > 0) "время за сегодня · цель ${formatDuration(home.timeGoalMs)}" else "время за сегодня",
-            size = 9.sp,
-            color = Muted,
+            text = if (home.timeGoalMs > 0) "из ${formatDuration(home.timeGoalMs)} сегодня" else "сегодня",
+            size = 11.5.sp,
+            color = Subtle,
             maxLines = 1,
             textAlign = TextAlign.Center,
-            lineHeight = 11.sp
+            lineHeight = 14.sp
         )
         val heat = state.heat
         if (!heat.isNullOrEmpty()) {
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(8.dp))
             val today = LocalDate.now()
             val monthSum = remember(heat, today) {
                 heat.entries.filter { it.key.year == today.year && it.key.month == today.month }.sumOf { it.value }
             }
-            Column(modifier = Modifier.width(109.dp)) {
-                StyledText(
-                    text = buildString {
-                        append(monthTitle(today))
-                        if (monthSum > 0) {
-                            append(" · ").append(formatCount(monthSum)).append(' ')
-                            append(pluralRu(monthSum, "карточка", "карточки", "карточек"))
-                        }
-                    },
-                    size = 9.sp,
-                    color = Muted,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 11.sp,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(4.dp))
-                MonthHeatmap(days = heat, cell = 13.dp, gap = 3.dp, today = today)
-            }
+            MonthHeatmap(days = heat, cell = 19.dp, gap = 3.dp, today = today)
+            Spacer(Modifier.height(6.dp))
+            StyledText(
+                text = "${formatCount(monthSum)} за ${monthTitle(today).lowercase(Locale.forLanguageTag("ru"))}",
+                size = 11.5.sp,
+                color = Subtle,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                lineHeight = 14.sp,
+                modifier = Modifier.hugCircle()
+            )
         }
-        Spacer(Modifier.height(11.dp))
-        Column(Modifier.width(112.dp)) {
-            StatRow("Карточки", "${home.doneToday}/${home.goalTarget}")
-            StatRow("Серия", "${home.streakCurrent} дн")
-            StatRow("Рекорд", "${home.streakBest} дн")
-            StatRow("Ждут", formatCount(home.remainingTotal))
+        Spacer(Modifier.height(10.dp))
+        StatPair("Карточки", "${home.doneToday}/${home.goalTarget}", "Ждут", formatCount(home.remainingTotal))
+        Spacer(Modifier.height(4.dp))
+        StatPair("Серия", "${home.streakCurrent} дн", "Рекорд", "${home.streakBest} дн")
+        if (!home.goalTitle.isNullOrBlank() || home.goalPercent != null) {
+            Spacer(Modifier.height(12.dp))
+            GoalBlock(home)
         }
-        Spacer(Modifier.height(11.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.height(12.dp))
+        OfflineStatsBlock(state, onOffline)
+        if (home.phrase.isNotBlank()) {
+            Spacer(Modifier.height(14.dp))
+            StyledText(
+                text = home.phrase,
+                size = 12.sp,
+                color = Subtle,
+                maxLines = 6,
+                textAlign = TextAlign.Center,
+                lineHeight = 17.sp,
+                modifier = Modifier.width(166.dp)
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.width(172.dp).hugCircle(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             PillButton(
                 text = if (state.homeLoading) "…" else "Обновить",
                 onClick = { vm.refresh() },
                 enabled = !state.homeLoading,
-                modifier = Modifier.width(74.dp),
-                height = 38.dp,
-                background = FillHi,
+                modifier = Modifier.weight(1.25f),
+                height = 48.dp,
+                background = PlateHi,
                 foreground = Ink,
-                textSize = 10.5.sp,
-                horizontalPadding = 4.dp
+                textSize = 13.sp
             )
             PillButton(
                 text = "Токен",
                 onClick = { vm.openTokenScreen() },
-                modifier = Modifier.width(58.dp),
-                height = 38.dp,
-                background = FillHi,
-                foreground = Subtle,
-                textSize = 10.5.sp,
-                horizontalPadding = 4.dp
+                modifier = Modifier.weight(1f),
+                height = 48.dp,
+                background = PlateHi,
+                foreground = Ink,
+                textSize = 13.sp
             )
         }
-        if (!home.goalTitle.isNullOrBlank() || home.goalPercent != null) {
-            Spacer(Modifier.height(10.dp))
-            GoalBlock(home)
-        }
-        if (!home.phrase.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
-            StyledText(
-                text = home.phrase,
-                size = 9.5.sp,
-                color = Muted,
-                maxLines = 6,
-                textAlign = TextAlign.Center,
-                lineHeight = 13.5.sp,
-                modifier = Modifier.width(118.dp)
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-        OfflineStatsBlock(state, onOffline)
+    }
+}
+
+/** Two values side by side over the full width of the circle. */
+@Composable
+private fun StatPair(label1: String, value1: String, label2: String, value2: String) {
+    Row(Modifier.width(184.dp).hugCircle(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        StatCell(label1, value1, Modifier.weight(1f))
+        StatCell(label2, value2, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun StatCell(label: String, value: String, modifier: Modifier) {
+    Column(
+        modifier = modifier.clip(RoundedCornerShape(14.dp)).background(Plate).padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        StyledText(value, size = 18.sp, weight = FontWeight.Bold, maxLines = 1, lineHeight = 22.sp)
+        StyledText(label, size = 11.sp, color = Subtle, maxLines = 1, lineHeight = 14.sp)
     }
 }
 
 @Composable
 private fun GoalBlock(home: HomeData) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(140.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(170.dp).hugCircle()) {
         if (!home.goalTitle.isNullOrBlank()) {
-            StyledText(home.goalTitle, size = 10.sp, color = Subtle, maxLines = 1, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(5.dp))
+            StyledText(home.goalTitle, size = 12.5.sp, weight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 16.sp)
+            Spacer(Modifier.height(6.dp))
         }
         val pct = ((home.goalPercent ?: 0f) / 100f).coerceIn(0f, 1f)
-        Box(Modifier.height(5.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(Track)) {
-            if (pct > 0f) {
-                Box(
-                    Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(pct)
-                        .clip(RoundedCornerShape(50))
-                        .background(Accent)
-                )
-            }
-        }
+        ProgressLine(pct)
         if (home.goalPercent != null) {
-            Spacer(Modifier.height(4.dp))
-            StyledText("освоено ${home.goalPercent.toInt()}%", size = 8.5.sp, color = Muted, maxLines = 1)
+            Spacer(Modifier.height(5.dp))
+            StyledText("освоено ${home.goalPercent.toInt()}%", size = 11.sp, color = Subtle, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun ProgressLine(fraction: Float) {
+    Box(Modifier.height(7.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(Track)) {
+        if (fraction > 0f) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(RoundedCornerShape(50)).background(Accent))
         }
     }
 }
@@ -442,99 +431,60 @@ private fun shortDate(ms: Long): String = try {
     ""
 }
 
-/** Round button in the top corner of the home page: download arrow, live percent, or a check when saved. */
+/** Right end of the deck band: download arrow, live percent, or a check when the deck is saved. */
 @Composable
-private fun OfflineCornerButton(state: UiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val haptic = LocalHapticFeedback.current
+private fun BoxScope.OfflineBand(state: UiState, onClick: () -> Unit) {
     val off = state.offline
     val mine = off.deckId == OfflineStore.key(state.deckId)
     val syncing = mine && off.syncing
-    val meta = if (mine) off.meta else null
+    val saved = mine && off.meta != null
     val frac = if (syncing) offlineProgress(off) else -1f
-    Box(
-        modifier = modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .background(Fill)
-            .drawBehind {
-                if (syncing && frac >= 0f) {
-                    val stroke = 2.dp.toPx()
-                    drawArc(
-                        color = Accent,
-                        startAngle = -90f,
-                        sweepAngle = 360f * frac,
-                        useCenter = false,
-                        topLeft = Offset(stroke / 2f, stroke / 2f),
-                        size = Size(size.width - stroke, size.height - stroke),
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
-                    )
-                }
+    Band(top = 107f, bottom = 150f, from = 53f, onClick = onClick, label = "Офлайн-колода") {
+        Box(Modifier.padding(end = 4.dp)) {
+            when {
+                syncing && frac < 0f -> Spinner(Modifier.size(18.dp))
+                syncing -> StyledText("${(frac * 100).roundToInt()}%", size = 12.sp, weight = FontWeight.Bold, color = AccentBright, maxLines = 1)
+                saved -> StyledText("✓", size = 18.sp, color = AccentBright, weight = FontWeight.Bold, maxLines = 1)
+                else -> StyledText("↓", size = 19.sp, color = Ink, weight = FontWeight.Bold, maxLines = 1)
             }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onClick()
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        when {
-            syncing && frac < 0f -> Spinner(Modifier.size(13.dp))
-            syncing -> StyledText(
-                text = "${(frac * 100).roundToInt()}%",
-                size = 7.5.sp,
-                weight = FontWeight.Bold,
-                color = AccentBright,
-                maxLines = 1,
-                textAlign = TextAlign.Center
-            )
-            meta != null -> StyledText("✓", size = 11.sp, color = AccentBright, weight = FontWeight.Bold, maxLines = 1)
-            else -> StyledText("↓", size = 12.sp, color = Subtle, weight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
 
-/** Line on the stats page: offline deck status and a button that opens the panel. */
+/** Stats page: offline deck status; the whole plate opens the panel. */
 @Composable
 private fun OfflineStatsBlock(state: UiState, onOpen: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     val off = state.offline
     val mine = off.deckId == OfflineStore.key(state.deckId)
     val meta = if (mine) off.meta else null
     val syncing = mine && off.syncing
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(140.dp)) {
-        StyledText(
-            text = "ОФЛАЙН-КОЛОДА",
-            size = 8.sp,
-            color = Muted,
-            weight = FontWeight.SemiBold,
-            letterSpacing = 0.8.sp,
-            maxLines = 1
-        )
-        Spacer(Modifier.height(4.dp))
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(184.dp)
+            .hugCircle()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Plate)
+            .clickable(role = Role.Button) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onOpen()
+            }
+            .padding(horizontal = 10.dp, vertical = 9.dp)
+    ) {
+        StyledText("Офлайн-колода", size = 13.sp, weight = FontWeight.SemiBold, maxLines = 1, lineHeight = 17.sp)
         StyledText(
             text = when {
                 syncing && off.cardsTotal <= 0 -> "карточки: ${formatCount(off.cards)}"
-                syncing -> "карточки ${formatCount(off.cards)} / ${formatCount(off.cardsTotal)} · файлы ${formatCount(off.media)} / ${formatCount(off.mediaTotal)}"
-                meta != null -> "✓ ${formatCount(meta.cards)} ${pluralRu(meta.cards, "карточка", "карточки", "карточек")} · ${formatMb(meta.bytes)} · ${shortDate(meta.savedAt)}"
-                else -> "не сохранена · работает без интернета"
+                syncing -> "карточки ${formatCount(off.cards)} / ${formatCount(off.cardsTotal)}\nфайлы ${formatCount(off.media)} / ${formatCount(off.mediaTotal)}"
+                meta != null -> "${formatCount(meta.cards)} ${pluralRu(meta.cards, "карточка", "карточки", "карточек")} · ${formatMb(meta.bytes)}\n${shortDate(meta.savedAt)}"
+                else -> "Скачать, чтобы повторять без интернета"
             },
-            size = 8.5.sp,
-            color = if (meta != null || syncing) Subtle else Muted,
+            size = 11.sp,
+            color = Subtle,
             maxLines = 2,
             textAlign = TextAlign.Center,
-            lineHeight = 11.sp
-        )
-        Spacer(Modifier.height(5.dp))
-        PillButton(
-            text = if (syncing) "Загрузка…" else if (meta != null) "Офлайн" else "Скачать",
-            onClick = onOpen,
-            modifier = Modifier.width(78.dp),
-            height = 30.dp,
-            background = FillHi,
-            foreground = Ink,
-            textSize = 10.sp,
-            horizontalPadding = 4.dp
+            lineHeight = 14.sp
         )
     }
 }
@@ -543,13 +493,20 @@ private fun OfflineStatsBlock(state: UiState, onOpen: () -> Unit) {
 @Composable
 private fun OfflinePanel(state: UiState, vm: AppViewModel, onClose: () -> Unit) {
     BackHandler { onClose() }
-    val haptic = LocalHapticFeedback.current
     val off = state.offline
     val key = OfflineStore.key(state.deckId)
     val mine = off.deckId == key
     val meta = if (mine) off.meta else null
     val syncing = mine && off.syncing
     val deckName = state.deckName ?: "Все колоды"
+    // The delete button is large now, so it asks for a second tap.
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmDelete) {
+        if (confirmDelete) {
+            delay(3000)
+            confirmDelete = false
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -560,159 +517,128 @@ private fun OfflinePanel(state: UiState, vm: AppViewModel, onClose: () -> Unit) 
             ) {}
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 38.dp, bottom = 14.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 36.dp, end = 36.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxSize().padding(top = 40.dp, bottom = if (meta != null && !syncing) 63.dp else 57.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            StyledText(deckName, size = 9.sp, color = Muted, maxLines = 1, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(3.dp))
+            StyledText(
+                deckName,
+                size = 11.5.sp,
+                color = Subtle,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                lineHeight = 14.sp,
+                modifier = Modifier.width(156.dp)
+            )
+            Spacer(Modifier.height(4.dp))
             when {
                 syncing -> {
-                    StyledText(
-                        text = if (off.cardsTotal <= 0) "Список карточек…" else "Загрузка…",
-                        size = 12.sp,
-                        weight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    CounterRow("Карточки", if (off.cardsTotal > 0) "${formatCount(off.cards)} / ${formatCount(off.cardsTotal)}" else formatCount(off.cards))
-                    CounterRow("Фото и звук", if (off.mediaTotal > 0) "${formatCount(off.media)} / ${formatCount(off.mediaTotal)}" else "…")
-                    Spacer(Modifier.height(7.dp))
-                    val frac = offlineProgress(off)
-                    Box(Modifier.width(118.dp).height(5.dp).clip(RoundedCornerShape(50)).background(Track)) {
-                        if (frac > 0f) {
-                            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).clip(RoundedCornerShape(50)).background(Accent))
-                        }
+                    if (off.cardsTotal <= 0) {
+                        StyledText("Список карточек…", size = 15.sp, weight = FontWeight.Bold, maxLines = 1, lineHeight = 20.sp)
                     }
+                    CounterRow("Карточки", if (off.cardsTotal > 0) "${formatCount(off.cards)} / ${formatCount(off.cardsTotal)}" else formatCount(off.cards))
+                    CounterRow("Файлы", if (off.mediaTotal > 0) "${formatCount(off.media)} / ${formatCount(off.mediaTotal)}" else "…")
+                    CounterRow("Скачано", formatMb(off.bytes))
                     Spacer(Modifier.height(6.dp))
-                    StyledText("скачано ${formatMb(off.bytes)}", size = 9.sp, color = Muted, maxLines = 1)
-                    Spacer(Modifier.height(9.dp))
-                    PillButton(
-                        text = "Отменить",
-                        onClick = { vm.cancelOfflineSync() },
-                        modifier = Modifier.width(84.dp),
-                        height = 34.dp,
-                        background = FillHi,
-                        foreground = Ink,
-                        textSize = 11.sp
-                    )
+                    Box(Modifier.width(178.dp)) { ProgressLine(offlineProgress(off)) }
                 }
                 meta != null -> {
-                    StyledText("✓ Сохранена", size = 12.sp, weight = FontWeight.Bold, color = AccentBright, maxLines = 1)
-                    Spacer(Modifier.height(4.dp))
                     CounterRow("Карточки", formatCount(meta.cards))
-                    CounterRow("Фото и звук", "${formatCount(meta.media)} ${pluralRu(meta.media, "файл", "файла", "файлов")}")
+                    CounterRow("Файлы", formatCount(meta.media))
                     CounterRow("Размер", formatMb(meta.bytes))
                     CounterRow("Обновлено", shortDate(meta.savedAt))
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PillButton(
-                            text = "Обновить",
-                            onClick = { vm.syncOffline(true) },
-                            modifier = Modifier.width(74.dp),
-                            height = 30.dp,
-                            textSize = 10.5.sp,
-                            horizontalPadding = 4.dp
-                        )
-                        PillButton(
-                            text = "Удалить",
-                            onClick = { vm.deleteOffline() },
-                            modifier = Modifier.width(58.dp),
-                            height = 30.dp,
-                            background = FillHi,
-                            foreground = Bad,
-                            textSize = 10.5.sp,
-                            horizontalPadding = 4.dp
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    StyledText(
-                        text = "«Повторять» работает без интернета; оценки уйдут, когда появится сеть.",
-                        size = 7.8.sp,
-                        color = Muted,
-                        maxLines = 2,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 10.sp,
-                        modifier = Modifier.width(150.dp)
-                    )
                 }
-                else -> {
-                    StyledText("Колода не сохранена", size = 12.sp, weight = FontWeight.Bold, maxLines = 1)
-                    Spacer(Modifier.height(5.dp))
-                    StyledText(
-                        text = "Скачайте карточки, фото и звук в память часов, чтобы повторять без интернета.",
-                        size = 9.sp,
-                        color = Muted,
-                        maxLines = 4,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 12.sp,
-                        modifier = Modifier.width(122.dp)
-                    )
-                    Spacer(Modifier.height(9.dp))
-                    PillButton(
-                        text = "Скачать",
-                        onClick = { vm.syncOffline(true) },
-                        modifier = Modifier.width(96.dp),
-                        height = 36.dp,
-                        textSize = 12.sp
-                    )
-                }
+                else -> StyledText(
+                    text = "Карточки, фото и звук сохранятся в часах. Повторять можно без интернета.",
+                    size = 13.5.sp,
+                    maxLines = 5,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.width(182.dp)
+                )
             }
             if (mine && !syncing && off.error != null) {
-                Spacer(Modifier.height(6.dp))
-                StyledText(off.error, size = 9.sp, color = Bad, maxLines = 2, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(3.dp))
+                StyledText(off.error, size = 11.sp, color = Bad, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 13.sp, modifier = Modifier.width(174.dp))
             }
         }
-        StyledText(
-            text = "Офлайн-колода",
-            size = 10.5.sp,
-            weight = FontWeight.Bold,
-            color = Ink,
-            maxLines = 1,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
-        )
-        RoundIconButton(
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 40.dp, top = 22.dp)
-        ) {
-            StyledText("✓", size = 11.sp, color = AccentBright, weight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+        BackCap("Офлайн", onClose)
+        when {
+            syncing -> EdgeButton("Отменить", onClick = { vm.cancelOfflineSync() }, color = PlateHi, textColor = Ink)
+            meta != null -> {
+                EdgeHalf(
+                    text = if (confirmDelete) "Точно?" else "Удалить",
+                    left = true,
+                    top = PairTop,
+                    color = PlateHi,
+                    textColor = Bad,
+                    onClick = {
+                        if (confirmDelete) {
+                            confirmDelete = false
+                            vm.deleteOffline()
+                        } else confirmDelete = true
+                    }
+                )
+                EdgeHalf("Обновить", left = false, top = PairTop, color = Accent, textColor = OnAccent, onClick = { vm.syncOffline(true) })
+            }
+            else -> EdgeButton("Скачать", onClick = { vm.syncOffline(true) }, color = Accent, textColor = OnAccent)
         }
     }
 }
 
-/** Round icon button: the visible circle is [size], the touch area is 10 dp bigger for a finger. */
+private const val DecksTop = 42f
+private const val EdgeTop = 158f
+private const val PairTop = 151f       // a pair of long words needs the wider part of the circle
+private const val EdgeBottom = 207f
+
+/** Main action of a screen: fills the whole bottom of the circle. */
 @Composable
-private fun RoundIconButton(
+private fun BoxScope.EdgeButton(
+    text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    size: Dp = 22.dp,
+    color: Color,
+    textColor: Color,
     enabled: Boolean = true,
-    content: @Composable BoxScope.() -> Unit
+    sub: String? = null,
+    top: Float = EdgeTop
 ) {
-    val haptic = LocalHapticFeedback.current
-    Box(
-        modifier = modifier
-            .size(size + 10.dp)
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled,
-                role = Role.Button
-            ) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onClick()
-            },
-        contentAlignment = Alignment.Center
+    Band(top = top, bottom = EdgeBottom, onClick = onClick, label = text, color = color, enabled = enabled) {
+        Column(Modifier.padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            StyledText(text, size = 17.sp, weight = FontWeight.Bold, color = textColor, maxLines = 1, lineHeight = 20.sp)
+            if (sub != null) StyledText(sub, size = 11.sp, color = textColor.copy(alpha = 0.8f), maxLines = 1, lineHeight = 13.sp)
+        }
+    }
+}
+
+/** Left or right half of the bottom of the circle, for a pair of actions. */
+@Composable
+private fun BoxScope.EdgeHalf(
+    text: String,
+    left: Boolean,
+    color: Color,
+    textColor: Color,
+    onClick: () -> Unit,
+    top: Float = EdgeTop,
+    size: TextUnit = 13.5.sp
+) {
+    Band(
+        top = top,
+        bottom = EdgeBottom,
+        from = if (left) -FaceDp else 1.5f,
+        to = if (left) -1.5f else FaceDp,
+        onClick = onClick,
+        label = text,
+        color = color
     ) {
-        Box(
-            modifier = Modifier.size(size).clip(CircleShape).background(Fill),
-            contentAlignment = Alignment.Center,
-            content = content
+        // The lens is thicker near the vertical axis: the word moves there.
+        StyledText(
+            text = text,
+            size = size,
+            weight = FontWeight.Bold,
+            color = textColor,
+            maxLines = 1,
+            lineHeight = size * 1.2f,
+            modifier = Modifier.padding(start = if (left) 12.dp else 0.dp, end = if (left) 0.dp else 12.dp, bottom = if (top == PairTop) 25.dp else 10.dp)
         )
     }
 }
@@ -721,12 +647,12 @@ private fun RoundIconButton(
 @Composable
 private fun CounterRow(label: String, value: String) {
     Row(
-        modifier = Modifier.width(130.dp).padding(vertical = 1.dp),
+        modifier = Modifier.width(178.dp).padding(vertical = 1.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        StyledText(label, size = 9.sp, color = Subtle, maxLines = 1)
-        StyledText(value, size = 9.sp, color = Ink, weight = FontWeight.SemiBold, maxLines = 1)
+        StyledText(label, size = 13.sp, color = Subtle, maxLines = 1, lineHeight = 17.sp)
+        StyledText(value, size = 13.sp, color = Ink, weight = FontWeight.SemiBold, maxLines = 1, lineHeight = 17.sp)
     }
 }
 
@@ -735,89 +661,54 @@ private fun CounterRow(label: String, value: String) {
 @Composable
 fun DecksScreen(state: UiState, vm: AppViewModel) {
     BackHandler { vm.closeDecks() }
-    val haptic = LocalHapticFeedback.current
     val home = state.home
     val done = home?.doneToday ?: 0
     val target = home?.goalTarget ?: 30
     val goal = if (target > 0) (done.toFloat() / target).coerceIn(0f, 1f) else 0f
     val decks = home?.decks.orEmpty()
-    val selectedRequester = remember { BringIntoViewRequester() }
     val scroll = rememberScrollState()
     val density = LocalDensity.current
-    // The list opens right at the chosen deck (it can sit far down a long list); a little
-    // extra scroll lifts it above the bottom fade so the row is fully visible.
+    // The list opens with the chosen deck in the middle of the circle, where rows are widest.
+    // The measured position does not include the top padding of the list.
+    var selectedY by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(state.deckId, decks.size) {
-        if (decks.isNotEmpty()) {
+        if (state.deckId != null && decks.isNotEmpty()) {
             delay(150)
-            runCatching { selectedRequester.bringIntoView() }
-            delay(100)
-            runCatching { scroll.animateScrollBy(with(density) { 46.dp.toPx() }) }
+            selectedY?.let { y ->
+                scroll.animateScrollTo((y + with(density) { (DecksTop - CenterDp).dp.toPx() }).roundToInt().coerceAtLeast(0))
+            }
         }
     }
     Box(Modifier.fillMaxSize().background(Bg)) {
-        Column(Modifier.fillMaxSize().padding(top = 62.dp)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scroll)
-                    .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 34.dp)
-            ) {
-                DeckRow(
-                    name = "Все колоды",
-                    due = state.dueTotal ?: home?.remainingTotal,
-                    depth = 0,
-                    selected = state.deckId == null,
-                    modifier = if (state.deckId == null) Modifier.bringIntoViewRequester(selectedRequester) else Modifier,
-                    onClick = { vm.selectDeck(null, null) }
-                )
-                Spacer(Modifier.height(3.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Faint))
-                Spacer(Modifier.height(3.dp))
-                if (decks.isEmpty()) {
-                    Spacer(Modifier.height(16.dp))
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        if (state.homeLoading || state.deckDueLoading) {
-                            Spinner(Modifier.size(24.dp))
-                        } else {
-                            StyledText("Нет колод", size = 10.sp, color = Muted, maxLines = 1)
-                        }
-                    }
-                } else {
-                    decks.forEach { d ->
-                        DeckRow(
-                            name = d.name,
-                            due = state.deckDue[d.id],
-                            depth = d.depth,
-                            selected = state.deckId == d.id,
-                            modifier = if (state.deckId == d.id) Modifier.bringIntoViewRequester(selectedRequester) else Modifier,
-                            onClick = { vm.selectDeck(d.id, d.name) }
-                        )
-                    }
+        CircleScroll(top = DecksTop, bottom = 58f, scroll = scroll) {
+            DeckRow(
+                name = "Все колоды",
+                due = state.dueTotal ?: home?.remainingTotal,
+                depth = 0,
+                selected = state.deckId == null,
+                onClick = { vm.selectDeck(null, null) }
+            )
+            if (decks.isEmpty()) {
+                Spacer(Modifier.height(18.dp))
+                if (state.homeLoading || state.deckDueLoading) Spinner(Modifier.size(32.dp))
+                else StyledText("Нет колод", size = 13.sp, color = Subtle, maxLines = 1)
+            } else {
+                decks.forEach { d ->
+                    val isSelected = state.deckId == d.id
+                    DeckRow(
+                        name = d.name,
+                        due = state.deckDue[d.id],
+                        depth = d.depth,
+                        selected = isSelected,
+                        modifier = if (isSelected) {
+                            Modifier.onGloballyPositioned { selectedY = it.positionInParent().y + it.size.height / 2f }
+                        } else Modifier,
+                        onClick = { vm.selectDeck(d.id, d.name) }
+                    )
                 }
             }
         }
-        // Soft fade at the bottom edge: the list scrolls out smoothly instead of being cut by the bezel.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(26.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Bg)))
-        )
-        StyledText(
-            text = "Колоды",
-            size = 14.sp,
-            weight = FontWeight.Bold,
-            maxLines = 1,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 40.dp)
-        )
-        RoundIconButton(
-            onClick = { vm.closeDecks() },
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 31.dp, top = 28.dp),
-            size = 28.dp
-        ) {
-            StyledText("×", size = 15.sp, color = Subtle, weight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center)
-        }
+        BackCap("Колоды") { vm.closeDecks() }
         BezelProgress(goal, modifier = Modifier.fillMaxSize())
     }
 }
@@ -828,42 +719,39 @@ private fun DeckRow(name: String, due: Int?, depth: Int, selected: Boolean, onCl
     val haptic = LocalHapticFeedback.current
     Row(
         modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Fill else Color.Transparent)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
+            .width(190.dp)
+            .hugCircle()
+            .padding(vertical = 1.5.dp)
+            .heightIn(min = 41.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) PlateHi else Plate)
+            .clickable(role = Role.Button) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             }
-            .padding(start = 7.dp + (depth * 10).dp, end = 8.dp, top = 4.5.dp, bottom = 4.5.dp),
+            .padding(start = 11.dp + (depth.coerceAtMost(4) * 8).dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(4.dp).clip(CircleShape).background(if (selected) Accent else Color.Transparent))
-        Spacer(Modifier.width(5.dp))
         StyledText(
             text = name,
-            size = 10.5.sp,
-            color = if (selected) Ink else if (depth == 0) Subtle else Ink.copy(alpha = 0.88f),
+            size = 13.sp,
             weight = if (selected || depth == 0) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 2,
-            lineHeight = 13.sp,
+            lineHeight = 15.5.sp,
             modifier = Modifier.weight(1f)
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(7.dp))
         StyledText(
             text = due?.let { formatCount(it) } ?: "…",
-            size = 11.sp,
+            size = 14.sp,
             color = when {
                 selected -> AccentBright
                 (due ?: 0) > 0 -> Ink
                 else -> Muted
             },
-            weight = FontWeight.SemiBold,
+            weight = FontWeight.Bold,
             maxLines = 1,
-            lineHeight = 14.sp
+            lineHeight = 17.sp
         )
     }
 }
@@ -881,9 +769,9 @@ fun ReviewScreen(state: UiState, vm: AppViewModel) {
         val progress = if (state.queue.isEmpty()) 0f else state.index.toFloat() / state.queue.size
         Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spinner(Modifier.size(30.dp))
+                Spinner(Modifier.size(44.dp))
                 Spacer(Modifier.height(8.dp))
-                StyledText("Загрузка…", size = 10.sp, color = Muted, maxLines = 1)
+                StyledText("Загрузка…", size = 13.sp, color = Subtle, maxLines = 1)
             }
             BezelProgress(progress, modifier = Modifier.fillMaxSize())
         }
@@ -1042,32 +930,19 @@ fun ReviewScreen(state: UiState, vm: AppViewModel) {
                             alpha = 1f - 0.55f * (abs(drag.value) / maxDragPx).coerceIn(0f, 1f)
                         }
                 ) {
-                    // Card photo fills the whole watch face and stays bright: only a light
-                    // tone veil and a soft edge vignette. The darkening (same strength as
-                    // the old veil) is drawn right behind the text block only.
+                    // The card photo fills the whole watch face and stays bright; the text on it
+                    // is kept readable by its own outline and shadow (see FitColumn).
                     val bg = cardPhoto
                     val photoOn = bg != null && state.review.photoBack
-                    val photoDim = if (photoOn) photoAlpha.value else 0f
                     if (photoOn && bg != null) {
-                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = photoAlpha.value }) {
-                            Image(
-                                bitmap = bg,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Box(
-                                Modifier.fillMaxSize().background(
-                                    Brush.radialGradient(
-                                        0f to Color.Black.copy(alpha = 0.06f),
-                                        0.60f to Color.Black.copy(alpha = 0.12f),
-                                        1f to Color.Black.copy(alpha = 0.40f)
-                                    )
-                                )
-                            )
-                        }
+                        Image(
+                            bitmap = bg,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = photoAlpha.value }
+                        )
                     }
-                    BackContent(card = card, prefs = state.review, dimAlpha = photoDim)
+                    BackContent(card = card, prefs = state.review, onPhoto = photoOn)
                 }
             }
         }
@@ -1081,83 +956,49 @@ fun ReviewScreen(state: UiState, vm: AppViewModel) {
         }
         val activeDir = if (dragDir != 0) dragDir else liveDir
         if (state.revealed) {
-            Row(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                GradeWord(
-                    text = "Снова",
-                    color = if (activeDir > 0) Ink else Subtle,
-                    emphasized = activeDir > 0,
-                    onClick = { vm.grade(1) }
-                )
-                GradeWord(
-                    text = "Знаю",
-                    color = if (activeDir < 0) AccentBright else Accent,
-                    emphasized = activeDir < 0,
-                    onClick = { vm.grade(3) }
-                )
-            }
+            GradeButton("Снова", left = true, color = if (activeDir > 0) Ink else PlateHi, textColor = if (activeDir > 0) Bg else Ink) { vm.grade(1) }
+            GradeButton("Знаю", left = false, color = if (activeDir < 0) AccentBright else Accent, textColor = OnAccent) { vm.grade(3) }
         }
 
-        // Top bar: sound (answer side only), progress counter, settings and close buttons.
+        // Tiny controls along the top arc: settings, sound (or the counter on the front), close.
+        // While a gesture is felt (or has just fired) the same place shows the live hint.
         val playing = state.audioPlaying != null
-        if (state.revealed) {
-            val hasSound = sideClip != null
-            RoundIconButton(
-                onClick = { vm.replayCardAudio() },
-                enabled = hasSound,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 22.dp)
-            ) {
-                SpeakerIcon(
-                    color = when {
-                        playing -> AccentBright
-                        hasSound -> Subtle
-                        else -> Muted.copy(alpha = 0.3f)
-                    },
-                    playing = playing,
-                    width = 11.dp
-                )
-            }
-        }
-        StyledText(
-            text = "${state.index + 1}/${state.queue.size}",
-            size = 9.sp,
-            color = Muted,
-            weight = FontWeight.SemiBold,
-            maxLines = 1,
-            textAlign = TextAlign.Center,
-            shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 1f), 5f),
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 34.dp)
-        )
-        // Live gesture hint in the free space ABOVE the counter (never over the furigana):
-        // what the watch feels right now and what a gesture just did.
         val hintText = confirm?.second ?: liveGestureText(gesture)
         if (hintText != null) {
-            StyledText(
-                text = hintText,
-                size = 8.5.sp,
-                color = if (confirm != null) AccentBright else Accent,
-                weight = FontWeight.Bold,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                lineHeight = 11.sp,
-                shadow = Shadow(Color.Black.copy(alpha = 0.95f), Offset(0f, 1f), 5f),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp)
-            )
-        }
-        RoundIconButton(
-            onClick = { vm.stopAudio(); showSettings = true },
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 66.dp, top = 22.dp)
-        ) {
-            GearIcon(color = Subtle, width = 11.5.dp)
-        }
-        RoundIconButton(
-            onClick = { vm.closeReview() },
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 40.dp, top = 22.dp)
-        ) {
-            StyledText("×", size = 12.5.sp, color = Subtle, weight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center)
+            Band(top = CapTop, bottom = 28f, onClick = {}, enabled = false, label = hintText) {
+                StyledText(
+                    text = hintText,
+                    size = 9.sp,
+                    color = AccentBright,
+                    weight = FontWeight.Bold,
+                    maxLines = 1,
+                    lineHeight = 11.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        } else {
+            RimIcon(x = -32f, y = 18f, label = "Настройки карточки", onClick = { vm.stopAudio(); showSettings = true }) {
+                GearIcon(color = Ink, width = 9.dp)
+            }
+            if (state.revealed && sideClip != null) {
+                RimIcon(x = 0f, y = 14f, label = "Повторить звук", onClick = { vm.replayCardAudio() }) {
+                    SpeakerIcon(color = if (playing) AccentBright else Ink, playing = playing, width = 10.dp)
+                }
+            } else {
+                StyledText(
+                    text = "${state.index + 1}/${state.queue.size}",
+                    size = 8.5.sp,
+                    color = Subtle,
+                    weight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    lineHeight = 10.sp,
+                    shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 1f), 5f),
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 9.dp)
+                )
+            }
+            RimIcon(x = 32f, y = 18f, label = "Закрыть", onClick = { vm.closeReview() }) {
+                CrossIcon(color = Ink, width = 7.5.dp)
+            }
         }
 
         if (showSettings) {
@@ -1201,19 +1042,22 @@ private fun panelGestureText(s: GestureStatus): String? {
 }
 
 // ---------------------------------------------------------------- Review card
-// The card is laid out as blocks with base sizes at scale 1. For every candidate
-// scale the text is really measured and the widest box that still fits the round
-// screen is found (content is centred, so its corners must stay inside the circle).
-// Short cards get big type, long ones shrink down to the readable minimum; only
-// very long answers need scrolling.
+// The card is laid out as blocks with base sizes at scale 1. For every candidate scale the
+// text is really measured and EVERY LINE is checked against the circle: a short line (the
+// word, the furigana) may stand high under the arc, a long one needs the wide middle.
+// This lets the text be much bigger than fitting one rectangle into the circle.
 
-private const val CircleRadiusDp = 95.5f
-private const val CardMaxHeightDp = 108f
-private const val CardMaxWidthDp = 184f
-private const val CardMinWidthDp = 128f
-private const val CardScrollWidthDp = 154f
+private const val ContentTop = 25f
+private const val GradeTop = 184f
+private const val BackBottom = GradeTop - 2f
+private const val RevealTop = 187f
+private const val FrontBottom = RevealTop - 2f
+private const val TouchReach = 14f   // small buttons are easier to hit than they look
+private const val TextRimDp = 95f              // free space for the outline and the page dots
+private const val CardScrollWidthDp = 162f
+private val CardWidthsDp = floatArrayOf(192f, 182f, 172f, 162f, 150f, 136f, 120f)
 
-private data class FitResult(val scale: Float, val widthPx: Int)
+private data class FitResult(val scale: Float, val widthPx: Int, val topDp: Float, val heightDp: Float)
 
 private data class FitBlock(
     val text: AnnotatedString,
@@ -1222,99 +1066,142 @@ private data class FitBlock(
     val color: Color = Ink,
     val lineFactor: Float = 1.3f,
     val gap: Float = 0f,
-    val tracking: Float = 0f
+    val tracking: Float = 0f,
+    val oneLine: Boolean = false // a short word must not be broken just to become bigger
 )
 
-private fun measureHeightPx(
+/** One measured text line: vertical position inside the column and half of its width, in dp. */
+private class FitLine(val top: Float, val bottom: Float, val half: Float, val orphan: Boolean)
+
+/** Lines and total height (dp) of the column, or null when a word would be cut in the middle. */
+private fun measureLines(
     measurer: TextMeasurer,
     blocks: List<FitBlock>,
     scale: Float,
     widthPx: Int,
     density: Density
-): Int {
-    var total = 0f
+): Pair<List<FitLine>, Float>? {
+    val lines = ArrayList<FitLine>()
+    val px = density.density
+    var y = 0f
     blocks.forEachIndexed { i, b ->
-        if (i > 0) total += with(density) { (b.gap * scale).dp.roundToPx() }
-        val style = TextStyle(
-            color = b.color,
-            fontSize = (b.size * scale).sp,
-            fontWeight = b.weight,
-            lineHeight = (b.size * scale * b.lineFactor).sp,
-            letterSpacing = (b.tracking * scale).sp,
-            textAlign = TextAlign.Center,
-            fontFamily = Inter
-        )
+        if (i > 0) y += with(density) { (b.gap * scale).dp.roundToPx() }
         val res = measurer.measure(
             text = b.text,
-            style = style,
+            style = TextStyle(
+                color = b.color,
+                fontSize = (b.size * scale).sp,
+                fontWeight = b.weight,
+                lineHeight = (b.size * scale * b.lineFactor).sp,
+                letterSpacing = (b.tracking * scale).sp,
+                textAlign = TextAlign.Center,
+                fontFamily = Inter
+            ),
             overflow = TextOverflow.Clip,
             softWrap = true,
             constraints = Constraints(maxWidth = widthPx)
         )
-        total += res.size.height
+        if (res.multiParagraph.minIntrinsicWidth > widthPx || (b.oneLine && res.lineCount > 1)) return null
+        val widest = (0 until res.lineCount).maxOf { res.getLineRight(it) - res.getLineLeft(it) }
+        for (n in 0 until res.lineCount) {
+            // One or two characters left alone on the last line («る。») look like a mistake.
+            val orphan = n > 0 && n == res.lineCount - 1 && res.getLineRight(n) - res.getLineLeft(n) < widest * 0.2f
+            val lt = res.getLineTop(n)
+            val lb = res.getLineBottom(n)
+            val air = (lb - lt) * 0.12f // glyphs do not touch the edges of the line box
+            lines.add(FitLine((y + lt + air) / px, (y + lb - air) / px, (res.getLineRight(n) - res.getLineLeft(n)) / 2f / px, orphan))
+        }
+        y += res.size.height
     }
-    return total.toInt()
+    return lines to y / px
 }
 
-/** Widest box (px) for this scale whose corners stay inside the watch circle, or null. */
-private fun fitWidthPx(
-    measurer: TextMeasurer,
-    blocks: List<FitBlock>,
-    scale: Float,
-    density: Density
-): Int? {
-    val radiusPx = with(density) { CircleRadiusDp.dp.toPx() }
-    val maxHeightPx = with(density) { CardMaxHeightDp.dp.roundToPx() }
-    val minWidthPx = with(density) { CardMinWidthDp.dp.roundToPx() }
-    var w = with(density) { CardMaxWidthDp.dp.roundToPx() }
-    repeat(8) {
-        val h = measureHeightPx(measurer, blocks, scale, w, density)
-        if (h > maxHeightPx) return null
-        val half = h / 2f
-        val allowed = 2f * sqrt((radiusPx * radiusPx - half * half).coerceAtLeast(0f))
-        if (allowed >= w) return w
-        w = floor(allowed).toInt() - 1
-        if (w < minWidthPx) return null
+/** Top (dp) at which all lines are inside the circle and the zone; the closest to the screen centre. */
+private fun placeLines(lines: List<FitLine>, height: Float, zoneTop: Float, zoneBottom: Float): Float? {
+    if (height > zoneBottom - zoneTop) return null
+    val last = zoneBottom - height
+    val ideal = (CenterDp - height / 2f).coerceIn(zoneTop, last)
+    for (step in 0..6) {
+        for (sign in intArrayOf(1, -1)) {
+            val top = ideal + sign * step * 3f
+            if (top < zoneTop || top > last) continue
+            if (lines.all { it.half <= minOf(halfChord(top + it.top, TextRimDp), halfChord(top + it.bottom, TextRimDp)) }) return top
+        }
     }
     return null
 }
 
-private fun fitCard(
-    measurer: TextMeasurer,
-    blocks: List<FitBlock>,
-    density: Density,
-    start: Float,
-    min: Float,
-    step: Float
-): FitResult {
-    var s = start
-    while (true) {
-        val w = fitWidthPx(measurer, blocks, s, density)
-        if (w != null) return FitResult(s, w)
-        if (s <= min + 0.0001f) {
-            return FitResult(min, with(density) { CardScrollWidthDp.dp.roundToPx() })
-        }
-        s = (s - step).coerceAtLeast(min)
+private fun fitAt(
+    measurer: TextMeasurer, blocks: List<FitBlock>, scale: Float, density: Density, zoneTop: Float, zoneBottom: Float,
+    allowOrphans: Boolean = true
+): FitResult? {
+    for (w in CardWidthsDp) {
+        val widthPx = with(density) { w.dp.roundToPx() }
+        val (lines, height) = measureLines(measurer, blocks, scale, widthPx, density) ?: return null
+        // A narrower column is only taller.
+        if (height > zoneBottom - zoneTop) return null
+        if (!allowOrphans && lines.any { it.orphan }) continue
+        val top = placeLines(lines, height, zoneTop, zoneBottom)
+        if (top != null) return FitResult(scale, widthPx, top, height)
     }
+    return null
 }
 
+/** Largest scale in [min..max] at which the card fits the circle (binary search), or null. */
+private fun fitCard(
+    measurer: TextMeasurer, blocks: List<FitBlock>, density: Density, min: Float, max: Float, zoneTop: Float, zoneBottom: Float
+): FitResult? {
+    var best = fitAt(measurer, blocks, min, density, zoneTop, zoneBottom) ?: return null
+    var lo = min
+    var hi = max
+    repeat(7) {
+        val mid = (lo + hi) / 2f
+        val r = fitAt(measurer, blocks, mid, density, zoneTop, zoneBottom, allowOrphans = false)
+        if (r != null) {
+            best = r
+            lo = mid
+        } else hi = mid
+    }
+    return best
+}
+
+/**
+ * The column of card text. On a photo ([outlined]) every block gets a black outline with a soft
+ * shadow under the letters, like film subtitles: readable on any picture without darkening it.
+ */
 @Composable
-private fun FitColumn(blocks: List<FitBlock>, scale: Float, modifier: Modifier = Modifier) {
+private fun FitColumn(blocks: List<FitBlock>, scale: Float, modifier: Modifier = Modifier, outlined: Boolean = false) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         blocks.forEachIndexed { i, b ->
             // key(b): a weight-only change (bold on/off) must rebuild the text node,
             // otherwise the old glyphs stay on screen until the next scroll or flip.
-            key(b) {
+            key(b, outlined) {
                 if (i > 0) Spacer(Modifier.height((b.gap * scale).dp))
-                StyledAnnotated(
-                    text = b.text,
-                    size = (b.size * scale).sp,
-                    weight = b.weight,
-                    color = b.color,
-                    textAlign = TextAlign.Center,
+                val style = TextStyle(
+                    color = if (outlined) b.color.copy(alpha = b.color.alpha.coerceAtLeast(0.94f)) else b.color,
+                    fontSize = (b.size * scale).sp,
+                    fontWeight = b.weight,
                     lineHeight = (b.size * scale * b.lineFactor).sp,
-                    letterSpacing = (b.tracking * scale).sp
+                    letterSpacing = (b.tracking * scale).sp,
+                    textAlign = TextAlign.Center,
+                    fontFamily = Inter
                 )
+                Box {
+                    if (outlined) {
+                        val px = with(LocalDensity.current) { (b.size * scale).sp.toPx() }
+                        val width = (px * 0.15f).coerceIn(5f, 11f) // half of it is outside the letter
+                        BasicText(
+                            text = b.text,
+                            modifier = Modifier.clearAndSetSemantics { },
+                            style = style.copy(
+                                color = Color.Black,
+                                drawStyle = Stroke(width = width, join = StrokeJoin.Round),
+                                shadow = Shadow(Color.Black, Offset(0f, 1.5f), 16f)
+                            )
+                        )
+                    }
+                    BasicText(text = b.text, style = style)
+                }
             }
         }
     }
@@ -1322,7 +1209,7 @@ private fun FitColumn(blocks: List<FitBlock>, scale: Float, modifier: Modifier =
 
 private fun frontBlocks(card: Card, prefs: ReviewPrefs): List<FitBlock> {
     val out = ArrayList<FitBlock>()
-    out.add(FitBlock(AnnotatedString(card.front), 30f, weight = FontWeight.Bold, color = Ink, lineFactor = 1.12f, tracking = -0.5f))
+    out.add(FitBlock(AnnotatedString(card.front), 30f, weight = FontWeight.Bold, color = Ink, lineFactor = 1.12f, tracking = -0.5f, oneLine = card.front.length <= 6 && card.kind != "grammar"))
     val reading = card.reading?.trim().orEmpty()
     if (card.kind == "grammar" && reading.isNotEmpty() && reading != card.front) {
         out.add(FitBlock(AnnotatedString(reading), 10.5f, color = Subtle, lineFactor = 1.3f, gap = 2.5f))
@@ -1331,11 +1218,8 @@ private fun frontBlocks(card: Card, prefs: ReviewPrefs): List<FitBlock> {
 }
 
 /**
- * Answer blocks in reading order, one column that always fits the round screen: 
- *  1) the word (furigana above it) — the biggest, bright;
- *  2) the Japanese context (example sentence) — right under the word, still large;
- *  3) at the bottom — the dictionary entry (translation), the example translation and the note:
- *     smaller type and calmer colour, the same scale as the rest (the whole card auto-fits).
+ * The answer itself: the word (furigana above it) and its meaning. The example, its translation
+ * and the note are on the second page, see [exampleBlocks].
  */
 private fun backBlocks(card: Card, prefs: ReviewPrefs): List<FitBlock> {
     val out = ArrayList<FitBlock>()
@@ -1349,55 +1233,53 @@ private fun backBlocks(card: Card, prefs: ReviewPrefs): List<FitBlock> {
         if (prefs.showMeaning && card.meaning.isNotBlank()) {
             out.add(FitBlock(AnnotatedString(card.meaning), 14f, weight = FontWeight.Bold, color = AccentBright, lineFactor = 1.22f, gap = 4.5f))
         }
-        if (prefs.showExample && !card.example.isNullOrBlank()) {
-            out.add(FitBlock(AnnotatedString(card.example), 10.5f, color = Ink.copy(alpha = 0.86f), lineFactor = 1.32f, gap = 5f))
-        }
-        if (prefs.showExampleRu && !card.exampleRu.isNullOrBlank()) {
-            out.add(FitBlock(AnnotatedString(card.exampleRu), 9.5f, color = Muted, lineFactor = 1.32f, gap = 2f))
-        }
     } else {
         // 1. Furigana: the reading sits right above the word, like in real Japanese text.
         if (showReading && prefs.furiganaTop) {
-            out.add(FitBlock(AnnotatedString(reading), 11.5f, weight = FontWeight.SemiBold, color = AccentBright, lineFactor = 1.1f))
-            out.add(FitBlock(AnnotatedString(card.front), 19f, weight = FontWeight.Bold, color = Ink, lineFactor = 1.1f, tracking = -0.3f, gap = 0.5f))
+            out.add(FitBlock(AnnotatedString(reading), 7.5f, weight = FontWeight.SemiBold, color = AccentBright, lineFactor = 1.1f))
+            out.add(FitBlock(AnnotatedString(card.front), 22f, weight = FontWeight.Bold, color = Ink, lineFactor = 1.1f, tracking = -0.3f, gap = 0.5f))
         } else {
-            out.add(FitBlock(AnnotatedString(card.front), 19f, weight = FontWeight.Bold, color = Ink, lineFactor = 1.1f, tracking = -0.3f))
+            out.add(FitBlock(AnnotatedString(card.front), 22f, weight = FontWeight.Bold, color = Ink, lineFactor = 1.1f, tracking = -0.3f))
             if (showReading) {
-                out.add(FitBlock(AnnotatedString(reading), 11f, weight = FontWeight.SemiBold, color = AccentBright, lineFactor = 1.15f, gap = 1.5f))
+                out.add(FitBlock(AnnotatedString(reading), 7.5f, weight = FontWeight.SemiBold, color = AccentBright, lineFactor = 1.15f, gap = 1.5f))
             }
         }
-        // 2. Japanese context.
-        if (prefs.showExample && !card.example.isNullOrBlank()) {
-            out.add(FitBlock(AnnotatedString(card.example), 11.5f, color = Ink.copy(alpha = 0.95f), lineFactor = 1.32f, gap = 5f))
-        }
-        // 3. Dictionary entry and translations at the bottom: smaller and quieter.
+        // 2. The meaning right under the word.
         if (prefs.showMeaning && card.meaning.isNotBlank()) {
-            out.add(FitBlock(AnnotatedString(card.meaning), 9.4f, color = Ink.copy(alpha = 0.88f), lineFactor = 1.3f, gap = 5f))
-        }
-        if (prefs.showExampleRu && !card.exampleRu.isNullOrBlank()) {
-            out.add(FitBlock(AnnotatedString(card.exampleRu), 8.6f, color = Subtle, lineFactor = 1.32f, gap = 2.5f))
-        }
-        if (prefs.showNote && !card.note.isNullOrBlank()) {
-            out.add(FitBlock(AnnotatedString(card.note), 8.2f, color = Muted, lineFactor = 1.3f, gap = 2.5f))
+            out.add(FitBlock(AnnotatedString(card.meaning), 13f, weight = FontWeight.SemiBold, color = Ink, lineFactor = 1.22f, gap = 3f))
         }
     }
     if (out.isEmpty()) {
-        out.add(FitBlock(AnnotatedString(card.front), 19f, weight = FontWeight.Bold, color = Ink, lineFactor = 1.1f))
+        out.add(FitBlock(AnnotatedString(card.front), 22f, weight = FontWeight.Bold, color = Ink, lineFactor = 1.1f))
+    }
+    return if (prefs.bold) out.map { it.copy(weight = FontWeight.Bold) } else out
+}
+
+/** Second page of the answer: the example, its translation and the note (empty = no page). */
+private fun exampleBlocks(card: Card, prefs: ReviewPrefs): List<FitBlock> {
+    val out = ArrayList<FitBlock>()
+    if (prefs.showExample && !card.example.isNullOrBlank()) {
+        out.add(FitBlock(AnnotatedString(card.example), 15f, weight = FontWeight.SemiBold, lineFactor = 1.3f))
+    }
+    if (prefs.showExampleRu && !card.exampleRu.isNullOrBlank()) {
+        out.add(FitBlock(AnnotatedString(card.exampleRu), 12.5f, color = Ink.copy(alpha = 0.85f), lineFactor = 1.3f, gap = 6f))
+    }
+    if (prefs.showNote && !card.note.isNullOrBlank()) {
+        out.add(FitBlock(AnnotatedString(card.note), 11.5f, color = Subtle, lineFactor = 1.3f, gap = 5f))
     }
     return if (prefs.bold) out.map { it.copy(weight = FontWeight.Bold) } else out
 }
 
 @Composable
-private fun FrontContent(card: Card, prefs: ReviewPrefs, haptic: HapticFeedback, onReveal: () -> Unit) {
+private fun BoxScope.FrontContent(card: Card, prefs: ReviewPrefs, haptic: HapticFeedback, onReveal: () -> Unit) {
     val blocks = remember(card.key, card.front, card.reading, card.kind, prefs) { frontBlocks(card, prefs) }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val fit = remember(blocks, density, prefs.textScale) {
-        val auto = fitCard(measurer, blocks, density, start = 1.55f, min = 0.30f, step = 0.05f)
-        // Font setting: 100% is the auto-fit size. Bigger is tried, but the front always stays
-        // whole inside the circle; smaller simply makes the text smaller.
-        if (prefs.textScale == 1f) auto
-        else fitCard(measurer, blocks, density, start = auto.scale * prefs.textScale, min = auto.scale * 0.4f, step = 0.05f)
+        // 100% and more = the largest size that fits; less = that size made smaller.
+        val auto = fitCard(measurer, blocks, density, 0.3f, 2.6f, ContentTop, FrontBottom)
+        if (auto == null || prefs.textScale >= 1f) auto
+        else fitAt(measurer, blocks, auto.scale * prefs.textScale, density, ContentTop, FrontBottom) ?: auto
     }
     Box(
         modifier = Modifier
@@ -1408,212 +1290,134 @@ private fun FrontContent(card: Card, prefs: ReviewPrefs, haptic: HapticFeedback,
             ) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onReveal()
-            }
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            FitColumn(blocks, fit.scale, Modifier.width(with(density) { fit.widthPx.toDp() }))
-        }
-        Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) {
-            PillButton(
-                text = "Показать ответ",
-                onClick = onReveal,
-                modifier = Modifier.width(98.dp),
-                height = 26.dp,
-                background = Ink,
-                foreground = Bg,
-                textSize = 10.5.sp,
-                horizontalPadding = 4.dp
-            )
-        }
-    }
-}
-
-/** Largest scale in [start..min] (step [step]) at which the blocks fit the circle, or null. */
-private fun tryFit(
-    measurer: TextMeasurer,
-    blocks: List<FitBlock>,
-    density: Density,
-    start: Float,
-    min: Float,
-    step: Float
-): FitResult? {
-    var s = start
-    while (true) {
-        val w = fitWidthPx(measurer, blocks, s, density)
-        if (w != null) return FitResult(s, w)
-        if (s <= min + 0.0001f) return null
-        s = (s - step).coerceAtLeast(min)
-    }
-}
-
-/** One screen of the answer: blocks, their fitted scale and width; scroll = last resort. */
-private data class BackPage(
-    val blocks: List<FitBlock>,
-    val scale: Float,
-    val widthPx: Int,
-    val scroll: Boolean
-)
-
-private const val BackMaxScale = 1.20f   // start scale: short cards get bigger text (× font setting)
-private const val BackMinScale = 0.88f   // smallest scale that still reads like a normal card
-
-/**
- * The answer is always shown at a normal, readable size: the full column
- * (word → Japanese context → dictionary entry) is measured and the largest scale at
- * which it fits the round screen is chosen, but never below [BackMinScale] (word ≈ 17 sp,
- * dictionary ≈ 8 sp). If the answer does not fit even at that size, it keeps that size
- * and simply scrolls down with a finger — no tiny text, no pages.
- */
-@Composable
-private fun BackContent(card: Card, prefs: ReviewPrefs, dimAlpha: Float = 0f) {
-    val blocks = remember(card.key, card.kind, card.front, card.reading, card.meaning, card.note, card.example, card.exampleRu, prefs) {
-        backBlocks(card, prefs)
-    }
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val page = remember(blocks, density, prefs.textScale) {
-        val start = maxOf(BackMaxScale * prefs.textScale, BackMinScale)
-        val fit = tryFit(measurer, blocks, density, start, BackMinScale, 0.03f)
-        if (fit != null) {
-            BackPage(blocks, fit.scale, fit.widthPx, scroll = false)
-        } else {
-            BackPage(blocks, BackMinScale, with(density) { CardScrollWidthDp.dp.roundToPx() }, scroll = true)
-        }
-    }
-    val screenHdp = LocalConfiguration.current.screenHeightDp.dp
-    val viewportHdp = screenHdp - 50.dp - 16.dp
-    // key(card.key): every card starts at the top of its own scroll, not where the last one was.
-    key(card.key) {
-        BackPageView(page, measurer, density, screenHdp, viewportHdp, dimAlpha)
-    }
-}
-
-/** One page of the answer, centred on the screen (the same geometry as the one-page card). */
-@Composable
-private fun BackPageView(page: BackPage, measurer: TextMeasurer, density: Density, screenHdp: Dp, viewportHdp: Dp, dimAlpha: Float = 0f) {
-    val scroll = rememberScrollState()
-    // «Снова»/«Знаю» stand on a transparent field with a shadow, so the answer may go
-    // down behind them: the area ends near the bottom edge. When the text fits,
-    // a bottom spacer keeps it centred where the circle fit expects it (screen centre).
-    val contentHdp = with(density) { measureHeightPx(measurer, page.blocks, page.scale, page.widthPx, density).toDp() }
-    val spacerDp = if (contentHdp <= viewportHdp) {
-        val viewportCenter = 50.dp + viewportHdp / 2
-        ((viewportCenter - screenHdp / 2) * 2).coerceAtLeast(0.dp)
-    } else 0.dp
-    // The soft dark cloud right behind the text block when the card photo is the
-    // background: the text stays as readable as under the old veil, while the photo
-    // outside the text area stays bright. It is an ellipse hugging the text block
-    // (semi-axes = block half-size + pad, ×1.3 so the block corners sit at 0.77 of
-    // the radius): dark and even up to 0.77, then it fades out to the photo.
-    val dimMod = if (dimAlpha > 0f) {
-        Modifier.drawBehind {
-            val cx = size.width / 2f
-            val cy = size.height / 2f - spacerDp.toPx() / 2f
-            // A scrolling answer fills the screen: the dark cloud covers the visible area only.
-            val blobH = if (page.scroll) viewportHdp else contentHdp
-            val rx = (page.widthPx / 2f + 14.dp.toPx()) * 1.3f
-            val ry = (blobH.toPx() / 2f + 14.dp.toPx()) * 1.3f
-            withTransform({
-                translate(cx, cy)
-                scale(rx, ry, pivot = Offset.Zero)
-            }) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        0f to Color.Black.copy(alpha = 0.88f * dimAlpha),
-                        0.77f to Color.Black.copy(alpha = 0.84f * dimAlpha),
-                        1f to Color.Transparent,
-                        center = Offset.Zero,
-                        radius = 1f
-                    ),
-                    radius = 1f,
-                    center = Offset.Zero
-                )
-            }
-        }
-    } else Modifier
-    Box(Modifier.fillMaxSize().padding(top = 50.dp, bottom = 16.dp).then(dimMod)) {
-        Column(
-            modifier = Modifier.fillMaxSize().then(if (page.scroll) Modifier.verticalScroll(scroll) else Modifier),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            FitColumn(page.blocks, page.scale, Modifier.width(with(density) { page.widthPx.toDp() }))
-            // A long answer keeps the normal size and scrolls: the extra bottom space lets
-            // the last line move up above the «Снова»/«Знаю» words. A fitting answer just
-            // keeps the bottom spacer that centres it where the circle fit expects it.
-            if (page.scroll) Spacer(Modifier.height(40.dp)) else if (spacerDp > 0.dp) Spacer(Modifier.height(spacerDp))
-        }
-        // Fade the cut edge while the long answer can still be scrolled up or down.
-        if (page.scroll && scroll.maxValue > 0) {
-            if (scroll.value > 0) {
-                Box(
-                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(16.dp)
-                        .background(Brush.verticalGradient(listOf(Bg, Color.Transparent)))
-                )
-            }
-            if (scroll.value < scroll.maxValue) {
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Bg)))
-                )
-            }
-        }
-    }
-}
-
-/** «Снова» / «Знаю»: only the word is drawn — no plate, no rectangle. Under the word there
- *  is a soft round dark cloud (fully transparent at its edge), so the answer text behind is
- *  dimmed only right under the word and stays visible all around. The touch area is much
- *  bigger than the word (86 × 44 dp), easy to hit with the thumb of the same hand. */
-@Composable
-private fun GradeWord(
-    text: String,
-    color: Color,
-    emphasized: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val haptic = LocalHapticFeedback.current
-    Box(
-        modifier = modifier
-            .width(86.dp)
-            .height(44.dp)
-            .drawBehind {
-                val core = if (emphasized) 0.92f else 0.72f
-                drawRect(
-                    brush = Brush.radialGradient(
-                        0f to Color.Black.copy(alpha = core),
-                        0.45f to Color.Black.copy(alpha = core * 0.6f),
-                        1f to Color.Transparent,
-                        center = center,
-                        radius = size.width * 0.5f
-                    )
-                )
-            }
-            .clip(RoundedCornerShape(50))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onClick()
             },
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.TopCenter
+    ) {
+        if (fit != null) {
+            FitColumn(blocks, fit.scale, Modifier.padding(top = fit.topDp.dp).width(with(density) { fit.widthPx.toDp() }))
+        } else {
+            // Endless front: keep a readable size and scroll.
+            ScrollCard(blocks, 0.45f, FrontBottom)
+        }
+    }
+    Band(top = RevealTop, bottom = EdgeBottom, onClick = onReveal, label = "Показать ответ", color = PlateHi, corner = 5f, reach = TouchReach) {
+        StyledText("Ответ", size = 10.5.sp, weight = FontWeight.SemiBold, maxLines = 1, lineHeight = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+    }
+}
+
+/** Small half of the bottom arc: «Снова» or «Знаю». */
+@Composable
+private fun BoxScope.GradeButton(text: String, left: Boolean, color: Color, textColor: Color, onClick: () -> Unit) {
+    Band(
+        top = GradeTop,
+        bottom = EdgeBottom,
+        from = if (left) -FaceDp else 1f,
+        to = if (left) -1f else FaceDp,
+        onClick = onClick,
+        label = text,
+        color = color,
+        corner = 5f,
+        reach = TouchReach
     ) {
         StyledText(
             text = text,
             size = 10.5.sp,
             weight = FontWeight.Bold,
-            color = color,
+            color = textColor,
             maxLines = 1,
-            textAlign = TextAlign.Center,
-            lineHeight = 13.sp,
-            shadow = Shadow(
-                color = Color.Black.copy(alpha = if (emphasized) 0.95f else 0.85f),
-                offset = Offset(0f, 1.5f),
-                blurRadius = if (emphasized) 8f else 5f
-            )
+            lineHeight = 12.sp,
+            modifier = Modifier.padding(start = if (left) 14.dp else 0.dp, end = if (left) 0.dp else 14.dp, bottom = 6.dp)
         )
+    }
+}
+
+private const val BackMaxScale = 1.9f    // short cards get bigger text (× font setting)
+private const val BackMinScale = 0.82f   // smallest scale that still reads like a normal card
+
+/**
+ * The answer: the first page is the word with its meaning in the largest type that fits,
+ * the second page (swipe up) is the example. Text never gets smaller than [BackMinScale]:
+ * a longer page keeps that size and scrolls.
+ */
+@Composable
+private fun BackContent(card: Card, prefs: ReviewPrefs, onPhoto: Boolean) {
+    val main = remember(card, prefs) { backBlocks(card, prefs) }
+    val example = remember(card, prefs) { exampleBlocks(card, prefs) }
+    // key(card.key): every card opens on its first page.
+    key(card.key) {
+        val pager = rememberPagerState(pageCount = { if (example.isEmpty()) 1 else 2 })
+        // A light veil keeps white letters apart from white skies; small text gets a bit more.
+        val veil = if (onPhoto) Modifier.drawBehind {
+            val page = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+            drawRect(Color.Black.copy(alpha = 0.14f + 0.22f * page))
+        } else Modifier
+        Box(Modifier.fillMaxSize().then(veil)) {
+            VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+                BackPage(if (page == 0) main else example, prefs, onPhoto)
+            }
+            if (example.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    repeat(2) { i ->
+                        Box(
+                            Modifier.size(3.dp, if (pager.currentPage == i) 9.dp else 3.dp)
+                                .clip(CircleShape)
+                                .background(if (pager.currentPage == i) Ink else Ink.copy(alpha = 0.5f))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackPage(blocks: List<FitBlock>, prefs: ReviewPrefs, onPhoto: Boolean) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fit = remember(blocks, density, prefs.textScale) {
+        fitCard(measurer, blocks, density, BackMinScale, maxOf(BackMaxScale * prefs.textScale, BackMinScale), ContentTop, BackBottom)
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        if (fit != null) {
+            FitColumn(
+                blocks, fit.scale,
+                Modifier.padding(top = fit.topDp.dp).width(with(density) { fit.widthPx.toDp() }),
+                outlined = onPhoto
+            )
+        } else {
+            ScrollCard(blocks, BackMinScale, BackBottom, outlined = onPhoto)
+        }
+    }
+}
+
+/** A card that does not fit: normal size, scrolls between the top controls and [bottom]. */
+@Composable
+private fun ScrollCard(blocks: List<FitBlock>, scale: Float, bottom: Float, outlined: Boolean = false) {
+    val scroll = rememberScrollState()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = ContentTop.dp, bottom = (FaceDp - bottom).dp)
+            // Fade the text itself at the cut edges, so the photo behind stays untouched.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fade = 14.dp.toPx() / size.height
+                val up = if (scroll.value > 0) Color.Transparent else Color.Black
+                val down = if (scroll.value < scroll.maxValue) Color.Transparent else Color.Black
+                drawRect(
+                    brush = Brush.verticalGradient(0f to up, fade to Color.Black, 1f - fade to Color.Black, 1f to down),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+            .verticalScroll(scroll)
+            .padding(top = 17.dp, bottom = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        FitColumn(blocks, scale, Modifier.width(CardScrollWidthDp.dp), outlined)
     }
 }
 
@@ -1622,7 +1426,6 @@ private fun GradeWord(
 /** Review-time settings: font size and bold, furigana, and which answer blocks to show. */
 @Composable
 private fun ReviewSettingsPanel(prefs: ReviewPrefs, gesture: GestureStatus, onChange: (ReviewPrefs) -> Unit, onClose: () -> Unit) {
-    val haptic = LocalHapticFeedback.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1632,36 +1435,21 @@ private fun ReviewSettingsPanel(prefs: ReviewPrefs, gesture: GestureStatus, onCh
                 indication = null
             ) {}
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 46.dp, bottom = 36.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 34.dp, end = 34.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        CircleScroll(top = 42f, bottom = 58f) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp),
+                modifier = Modifier.width(RowWidthDp.dp).hugCircle().height(46.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StyledText("Шрифт", size = 10.sp, color = Subtle, maxLines = 1)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StepButton("−", enabled = prefs.textScale > 0.801f) {
-                        onChange(prefs.copy(textScale = prefs.textScale - 0.05f))
-                    }
-                    StyledText(
-                        text = "${(prefs.textScale * 100).roundToInt()}%",
-                        size = 9.5.sp,
-                        weight = FontWeight.Bold,
-                        color = Ink,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.width(32.dp)
-                    )
-                    StepButton("+", enabled = prefs.textScale < 1.499f) {
-                        onChange(prefs.copy(textScale = prefs.textScale + 0.05f))
-                    }
+                StepButton("−", "Уменьшить шрифт", enabled = prefs.textScale > 0.801f) {
+                    onChange(prefs.copy(textScale = prefs.textScale - 0.05f))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    StyledText("${(prefs.textScale * 100).roundToInt()}%", size = 17.sp, weight = FontWeight.Bold, maxLines = 1, lineHeight = 20.sp)
+                    StyledText("Шрифт", size = 11.sp, color = Subtle, maxLines = 1, lineHeight = 13.sp)
+                }
+                StepButton("+", "Увеличить шрифт", enabled = prefs.textScale < 1.499f) {
+                    onChange(prefs.copy(textScale = prefs.textScale + 0.05f))
                 }
             }
             ToggleRow("Жирный шрифт", prefs.bold) { onChange(prefs.copy(bold = it)) }
@@ -1671,26 +1459,24 @@ private fun ReviewSettingsPanel(prefs: ReviewPrefs, gesture: GestureStatus, onCh
             val test = panelGestureText(gesture)
             StyledText(
                 text = test ?: "Тряхни или мотни кистью",
-                size = 9.sp,
+                size = 12.sp,
                 weight = FontWeight.SemiBold,
                 color = when {
                     gesture.fired.isNotEmpty() -> AccentBright
                     test != null -> Accent
-                    else -> Muted
+                    else -> Subtle
                 },
                 maxLines = 1,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 1.dp, bottom = 3.dp)
+                modifier = Modifier.width(RowWidthDp.dp).padding(vertical = 5.dp)
             )
-            Spacer(Modifier.height(3.dp))
             StyledText(
-                text = "ОБРАТНАЯ СТОРОНА",
-                size = 8.sp,
-                color = Muted,
-                weight = FontWeight.SemiBold,
-                letterSpacing = 0.8.sp,
+                text = "Обратная сторона",
+                size = 13.sp,
+                weight = FontWeight.Bold,
                 maxLines = 1,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(RowWidthDp.dp).padding(top = 8.dp, bottom = 5.dp)
             )
             ToggleRow("Фуригана", prefs.showReading) { onChange(prefs.copy(showReading = it)) }
             ToggleRow("Перевод", prefs.showMeaning) { onChange(prefs.copy(showMeaning = it)) }
@@ -1699,90 +1485,61 @@ private fun ReviewSettingsPanel(prefs: ReviewPrefs, gesture: GestureStatus, onCh
             ToggleRow("Перевод примера", prefs.showExampleRu) { onChange(prefs.copy(showExampleRu = it)) }
             ToggleRow("Фото фоном", prefs.photoBack) { onChange(prefs.copy(photoBack = it)) }
         }
-        StyledText(
-            text = "Настройки",
-            size = 10.5.sp,
-            weight = FontWeight.Bold,
-            color = Ink,
-            maxLines = 1,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
-        )
-        RoundIconButton(
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 40.dp, top = 22.dp)
-        ) {
-            StyledText("✓", size = 11.sp, color = AccentBright, weight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
-        }
+        BackCap("Карточка", onClose)
     }
 }
 
-/** One settings line: label on the left, small switch on the right; the whole row is tappable. */
+private const val RowWidthDp = 188f
+
+/** One settings line: label on the left, switch on the right; the whole row is tappable. */
 @Composable
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val haptic = LocalHapticFeedback.current
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 1.dp)
-            .clip(RoundedCornerShape(50))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
+            .width(RowWidthDp.dp)
+            .hugCircle()
+            .padding(vertical = 1.5.dp)
+            .height(41.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Plate)
+            .toggleable(value = checked, role = Role.Switch) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onChange(!checked)
+                onChange(it)
             }
-            .padding(horizontal = 4.dp, vertical = 3.6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        StyledText(label, size = 10.sp, color = if (checked) Ink else Muted, maxLines = 1, lineHeight = 12.sp)
+        StyledText(label, size = 13.sp, color = if (checked) Ink else Subtle, maxLines = 1, lineHeight = 16.sp, modifier = Modifier.weight(1f))
         Box(
             modifier = Modifier
-                .size(width = 26.dp, height = 14.dp)
+                .size(width = 34.dp, height = 20.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (checked) Accent else FillHi),
+                .background(if (checked) Accent else Color(0xFF3A3A3A)),
             contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
         ) {
-            Box(
-                Modifier
-                    .padding(horizontal = 2.dp)
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(if (checked) OnAccent else Subtle)
-            )
+            Box(Modifier.padding(horizontal = 3.dp).size(14.dp).clip(CircleShape).background(if (checked) OnAccent else Ink))
         }
     }
 }
 
-/** Small round −/+ button for the font size. */
+/** Round −/+ button for the font size. */
 @Composable
-private fun StepButton(glyph: String, enabled: Boolean, onClick: () -> Unit) {
+private fun StepButton(glyph: String, label: String, enabled: Boolean, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     Box(
         modifier = Modifier
-            .size(22.dp)
+            .size(44.dp)
             .clip(CircleShape)
-            .background(Fill)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled
-            ) {
+            .background(Plate)
+            .semantics { contentDescription = label }
+            .clickable(enabled = enabled, role = Role.Button) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             },
         contentAlignment = Alignment.Center
     ) {
-        StyledText(
-            text = glyph,
-            size = 12.sp,
-            weight = FontWeight.Bold,
-            color = if (enabled) Ink else Muted.copy(alpha = 0.3f),
-            maxLines = 1,
-            textAlign = TextAlign.Center
-        )
+        StyledText(glyph, size = 20.sp, weight = FontWeight.Bold, color = if (enabled) Ink else Ink.copy(alpha = 0.3f), maxLines = 1)
     }
 }
 
@@ -1796,54 +1553,38 @@ fun DoneScreen(state: UiState, vm: AppViewModel) {
     val left = if (deckId == null) (home?.remainingTotal ?: 0) else (state.deckDue[deckId] ?: 0)
     val hasMore = left > 0
     Box(Modifier.fillMaxSize().background(Bg)) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            RingProgress(progress = 1f, modifier = Modifier.size(58.dp), stroke = 5.dp, color = Accent) {
-                StyledText("✓", size = 24.sp, color = AccentBright, weight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+        StyledText(
+            text = if (hasMore) "Порция готова" else "На сегодня всё",
+            size = 14.sp,
+            weight = FontWeight.Bold,
+            color = AccentBright,
+            maxLines = 1,
+            lineHeight = 17.sp,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 25.dp)
+        )
+        HeroNumber("${state.answered}", baseline = if (hasMore) 95f else 112f, top = 48f)
+        StyledText(
+            text = "${pluralRu(state.answered, "карточка", "карточки", "карточек")} за сессию",
+            size = 12.5.sp,
+            color = Subtle,
+            maxLines = 1,
+            lineHeight = 15.sp,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = if (hasMore) 100.dp else 119.dp)
+        )
+        if (hasMore) {
+            Band(top = 120f, bottom = 155f, onClick = { vm.backToHome() }, label = "На главную") {
+                StyledText("На главную", size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1, lineHeight = 17.sp)
             }
-            Spacer(Modifier.height(7.dp))
-            StyledText(
-                text = if (hasMore) "Порция готова" else "На сегодня всё",
-                size = 17.sp,
-                weight = FontWeight.Bold,
-                maxLines = 2,
-                textAlign = TextAlign.Center,
-                letterSpacing = (-0.2).sp
+            EdgeButton(
+                text = if (state.queueLoading) "Загрузка…" else "Продолжить",
+                sub = "ещё ${formatCount(left)} ${pluralRu(left, "ждёт", "ждут", "ждут")}",
+                onClick = { vm.startReview() },
+                enabled = !state.queueLoading,
+                color = if (state.queueLoading) PlateHi else Accent,
+                textColor = if (state.queueLoading) Ink else OnAccent
             )
-            Spacer(Modifier.height(2.dp))
-            StyledText(
-                text = "${state.answered} ${pluralRu(state.answered, "карточка", "карточки", "карточек")} за сессию",
-                size = 10.sp,
-                color = Muted,
-                maxLines = 1,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(9.dp))
-            if (hasMore) {
-                PillButton(
-                    text = if (state.queueLoading) "Загрузка…" else "Продолжить",
-                    sub = "ещё ${formatCount(left)} ${pluralRu(left, "ждёт", "ждут", "ждут")}",
-                    onClick = { vm.startReview() },
-                    enabled = !state.queueLoading,
-                    modifier = Modifier.width(132.dp),
-                    height = 42.dp,
-                    textSize = 13.sp,
-                    subSize = 8.5.sp
-                )
-                Spacer(Modifier.height(1.dp))
-                TextLink("На главную", onClick = { vm.backToHome() }, color = Muted, textSize = 11.sp)
-            } else {
-                PillButton(
-                    text = "На главную",
-                    onClick = { vm.backToHome() },
-                    modifier = Modifier.width(132.dp),
-                    height = 42.dp,
-                    textSize = 13.sp
-                )
-            }
+        } else {
+            EdgeButton("На главную", onClick = { vm.backToHome() }, color = Accent, textColor = OnAccent)
         }
         BezelProgress(1f, modifier = Modifier.fillMaxSize())
     }
@@ -1883,40 +1624,26 @@ fun TokenScreen(error: String?, hasToken: Boolean, onSubmit: (String) -> Unit, o
 
     Box(Modifier.fillMaxSize().background(Bg)) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 16.dp),
+            modifier = Modifier.fillMaxSize().padding(top = if (hasToken) 40.dp else 22.dp, bottom = 58.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            StyledText("波乗り", size = 27.sp, color = Accent, weight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, lineHeight = 31.sp)
-            Spacer(Modifier.height(2.dp))
-            StyledText("Наминори на часах", size = 10.sp, color = Ink, weight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(7.dp))
+            StyledText("波乗り", size = 36.sp, color = Accent, weight = FontWeight.Bold, maxLines = 1, lineHeight = 42.sp)
+            Spacer(Modifier.height(4.dp))
+            val shownError = error ?: localError
             StyledText(
-                text = if (hasToken) "Токен сохранён. Введите новый, чтобы заменить." else "Введите API-токен из настроек Naminori → «API-токены»",
-                size = 9.sp,
-                color = Muted,
+                text = shownError?.takeIf { it.isNotBlank() }
+                    ?: if (hasToken) "Токен сохранён. Введите новый, чтобы заменить." else "Введите API-токен из настроек Naminori → «API-токены»",
+                size = 13.sp,
+                color = if (shownError.isNullOrBlank()) Ink else Bad,
                 maxLines = 4,
                 textAlign = TextAlign.Center,
-                lineHeight = 12.sp
+                lineHeight = 17.sp,
+                modifier = Modifier.width(178.dp)
             )
-            Spacer(Modifier.height(9.dp))
-            PillButton(
-                text = "Ввести токен",
-                onClick = { openInput() },
-                modifier = Modifier.width(124.dp),
-                height = 40.dp,
-                textSize = 12.sp
-            )
-            val shownError = error ?: localError
-            if (!shownError.isNullOrBlank()) {
-                Spacer(Modifier.height(6.dp))
-                StyledText(shownError, size = 8.5.sp, color = Bad, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 11.sp)
-            }
-            if (hasToken) {
-                Spacer(Modifier.height(1.dp))
-                TextLink("Отмена", onClick = onCancel, color = Muted, textSize = 11.sp)
-            }
         }
+        if (hasToken) BackCap("Токен", onCancel)
+        EdgeButton("Ввести токен", onClick = { openInput() }, color = Accent, textColor = OnAccent)
         BezelProgress(0f, modifier = Modifier.fillMaxSize())
     }
 }
@@ -1926,12 +1653,8 @@ fun TokenScreen(error: String?, hasToken: Boolean, onSubmit: (String) -> Unit, o
 @Composable
 fun LoadingScreen() {
     Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            StyledText("波乗り", size = 28.sp, color = Accent, weight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, lineHeight = 32.sp)
-            Spacer(Modifier.height(10.dp))
-            Spinner(Modifier.size(26.dp))
-        }
-        BezelProgress(0f, modifier = Modifier.fillMaxSize())
+        StyledText("波乗り", size = 52.sp, color = Accent, weight = FontWeight.Bold, maxLines = 1, lineHeight = 60.sp)
+        Spinner(Modifier.fillMaxSize().padding(1.dp))
     }
 }
 
@@ -1957,3 +1680,4 @@ fun formatDuration(ms: Long): String {
     val m = totalMin % 60L
     return if (h > 0L) "$h ч $m мин" else "$m мин"
 }
+

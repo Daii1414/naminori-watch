@@ -11,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -236,110 +237,6 @@ fun PillButton(
     }
 }
 
-@Composable
-fun CircleButton(
-    text: String,
-    sub: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    background: Color = FillHi,
-    foreground: Color = Ink,
-    subColor: Color? = null,
-    size: Dp = 60.dp,
-    enabled: Boolean = true,
-    textSize: TextUnit = 13.5.sp,
-    subSize: TextUnit = 8.5.sp
-) {
-    val haptic = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.91f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
-        label = "circlePress"
-    )
-    val fill = if (pressed) lerp(background, foreground, 0.16f) else background
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (enabled) 1f else 0.38f
-            }
-            .size(size)
-            .clip(CircleShape)
-            .background(fill)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button
-            ) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onClick()
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            StyledText(
-                text = text,
-                size = textSize,
-                weight = FontWeight.Bold,
-                color = foreground,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                lineHeight = textSize * 1.12f
-            )
-            if (!sub.isNullOrBlank()) {
-                StyledText(
-                    text = sub,
-                    size = subSize,
-                    weight = FontWeight.Normal,
-                    color = subColor ?: foreground.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    lineHeight = subSize * 1.2f
-                )
-            }
-        }
-    }
-}
-
-/** Low-emphasis text action with a comfortable touch area. */
-@Composable
-fun TextLink(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    color: Color = Muted,
-    textSize: TextUnit = 11.sp
-) {
-    val haptic = LocalHapticFeedback.current
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button
-            ) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onClick()
-            }
-            .padding(horizontal = 18.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        StyledText(
-            text = text,
-            size = textSize,
-            color = color,
-            weight = FontWeight.SemiBold,
-            maxLines = 1,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
 /** Thin progress arc around the whole watch bezel. */
 @Composable
 fun BezelProgress(
@@ -348,7 +245,7 @@ fun BezelProgress(
     color: Color = Accent,
     track: Color = Track,
     stroke: Dp = 3.dp,
-    inset: Dp = 5.5.dp
+    inset: Dp = 2.5.dp
 ) {
     val p by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
@@ -385,88 +282,6 @@ fun BezelProgress(
     }
 }
 
-/** Day-progress style bar from the phone home screen: a solid pill and dots for what is left. */
-@Composable
-fun SegmentedBar(
-    progress: Float,
-    modifier: Modifier = Modifier,
-    height: Dp = 6.dp,
-    color: Color = Accent,
-    dotColor: Color = Ink.copy(alpha = 0.22f)
-) {
-    val p by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-        label = "segbar"
-    )
-    Canvas(modifier.height(height)) {
-        val h = size.height
-        val dotRadius = 1.1.dp.toPx() * (h / 6.dp.toPx())
-        val dotStep = 3.4.dp.toPx() * (h / 6.dp.toPx())
-        var x = dotRadius
-        while (x < size.width) {
-            drawCircle(
-                color = dotColor,
-                radius = dotRadius,
-                center = Offset(x, h / 2f)
-            )
-            x += dotStep
-        }
-        if (p > 0.001f) {
-            val w = (size.width * p).coerceIn(h, size.width)
-            drawRoundRect(
-                color = color,
-                size = Size(w, h),
-                cornerRadius = CornerRadius(h / 2f, h / 2f)
-            )
-        }
-    }
-}
-
-@Composable
-fun RingProgress(
-    progress: Float,
-    modifier: Modifier = Modifier,
-    stroke: Dp = 5.dp,
-    track: Color = Track,
-    color: Color = Accent,
-    content: @Composable BoxScope.() -> Unit
-) {
-    val p by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-        label = "ring"
-    )
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val sw = stroke.toPx()
-            val inset = sw / 2f
-            val arcSize = Size(size.width - sw, size.height - sw)
-            drawArc(
-                color = track,
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = sw, cap = StrokeCap.Round)
-            )
-            if (p > 0.002f) {
-                drawArc(
-                    color = color,
-                    startAngle = -90f,
-                    sweepAngle = 360f * p,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = sw, cap = StrokeCap.Round)
-                )
-            }
-        }
-        content()
-    }
-}
-
 @Composable
 fun Spinner(modifier: Modifier = Modifier, color: Color = Accent) {
     val transition = rememberInfiniteTransition(label = "spin")
@@ -491,42 +306,6 @@ fun Spinner(modifier: Modifier = Modifier, color: Color = Accent) {
 }
 
 // ---------------------------------------------------------------- Text helpers
-
-/** One short line in the phone stats style: muted label on the left, bright value on the right. */
-@Composable
-fun StatRow(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    fontSize: TextUnit = 10.5.sp
-) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 1.5.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        StyledText(text = label, size = fontSize, color = Muted, maxLines = 1, lineHeight = fontSize * 1.3f)
-        StyledText(text = value, size = fontSize, color = Ink, weight = FontWeight.SemiBold, maxLines = 1, lineHeight = fontSize * 1.3f)
-    }
-}
-
-/** Centered phone-style stat line: "Label  Value". */
-@Composable
-fun StatInline(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    fontSize: TextUnit = 10.5.sp
-) {
-    Row(
-        modifier = modifier.padding(vertical = 1.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        StyledText(text = label, size = fontSize, color = Muted, maxLines = 1, lineHeight = fontSize * 1.35f)
-        Spacer(Modifier.size(width = 6.dp, height = 1.dp))
-        StyledText(text = value, size = fontSize, color = Ink, weight = FontWeight.SemiBold, maxLines = 1, lineHeight = fontSize * 1.35f)
-    }
-}
 
 /** Small down chevron for tappable selectors. */
 @Composable
@@ -573,6 +352,18 @@ fun GearIcon(
         }
         drawCircle(color = color, radius = r * 0.66f, center = c, style = Stroke(width = r * 0.36f))
         drawCircle(color = color, radius = r * 0.16f, center = c)
+    }
+}
+
+/** Close glyph: two crossed strokes, drawn so it is always centred. */
+@Composable
+fun CrossIcon(color: Color = Ink, modifier: Modifier = Modifier, width: Dp = 11.dp) {
+    Canvas(modifier.size(width)) {
+        val sw = 2.dp.toPx()
+        val a = sw / 2f
+        val b = size.width - a
+        drawLine(color, Offset(a, a), Offset(b, b), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(a, b), Offset(b, a), strokeWidth = sw, cap = StrokeCap.Round)
     }
 }
 
@@ -635,7 +426,7 @@ fun heatColor(cards: Int): Color = when {
     else -> Flame5
 }
 
-/** Month name in the nominative case ("Декабрь"), for captions like "Декабрь · 395 карточек". */
+/** Month name in the nominative case ("Декабрь"), for captions like "395 за декабрь". */
 fun monthTitle(date: LocalDate = LocalDate.now()): String {
     val name = date.month.getDisplayName(JavaTextStyle.FULL_STANDALONE, Locale("ru"))
     return name.replaceFirstChar { it.titlecase(Locale("ru")) }
@@ -654,7 +445,7 @@ fun MonthHeatmap(
     val offset = first.dayOfWeek.value - 1
     val length = today.lengthOfMonth()
     val weeks = (offset + length + 6) / 7
-    val shape = RoundedCornerShape(3.5.dp)
+    val shape = RoundedCornerShape(5.dp)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
         for (week in 0 until weeks) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -663,7 +454,13 @@ fun MonthHeatmap(
                     if (day in 1..length) {
                         val date = first.withDayOfMonth(day)
                         val cards = if (date.isAfter(today)) 0 else days[date] ?: 0
-                        Box(Modifier.size(cell).clip(shape).background(heatColor(cards)))
+                        Box(
+                            Modifier
+                                .size(cell)
+                                .clip(shape)
+                                .background(heatColor(cards))
+                                .then(if (date == today) Modifier.border(1.5.dp, Ink, shape) else Modifier)
+                        )
                     } else {
                         Spacer(Modifier.size(cell))
                     }

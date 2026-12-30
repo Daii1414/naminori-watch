@@ -23,7 +23,7 @@ A Wear OS companion for [Naminori](https://naminori.fun): today's due count, a o
 | Today | Front | Answer | Long answer |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/home.png" width="170" /> | <img src="docs/front.png" width="170" /> | <img src="docs/answer.png" width="170" /> | <img src="docs/answer-long.png" width="170" /> |
-| Due count, deck picker, offline status | Word to recall | Word → Japanese context → dictionary entry | Keeps a readable size and scrolls down |
+| Due count, deck picker, offline status | Word to recall | Word and meaning; swipe up for the example | Bright photo, outlined text |
 
 | Stats | Decks | Offline deck | Review settings |
 |:---:|:---:|:---:|:---:|
@@ -35,9 +35,9 @@ A Wear OS companion for [Naminori](https://naminori.fun): today's due count, a o
 ### Today
 - Big due count for today, with a note when offline ratings are waiting for a network.
 - **Deck picker** in Anki style: all decks or one deck with its subdecks. The choice is kept in `SharedPreferences` and synced to the watch tile.
-- Orange **Review** button (becomes **Check** when nothing is due).
-- **Offline corner button**: ↓ not saved, progress ring while downloading, ✓ saved. Opens the offline deck panel.
-- Thin goal ring around the bezel; swipe left for stats.
+- Orange **Review** button fills the whole bottom arc (becomes **Check** when nothing is due).
+- **Offline button** at the right end of the deck band: ↓ not saved, progress ring while downloading, ✓ saved. Opens the offline deck panel.
+- Goal ring right at the edge of the screen; swipe left for stats.
 
 ### Stats
 - Study time today vs your time goal.
@@ -51,15 +51,13 @@ A Wear OS companion for [Naminori](https://naminori.fun): today's due count, a o
 - The list opens scrolled to the selected deck; the selected row is highlighted with an orange dot and count.
 
 ### Review card
-- Only the card content, a small counter (`1/50`) and the top buttons. Text is measured and fitted into the round screen: content corners always stay inside the circle.
-- **Front:** the word, bold and large. Tap the screen or **Show answer** to reveal. Sound is not generated or played on the front.
-- **Back**, reading order:
-  1. **Word** with furigana above it (the reading is orange, the word is the largest text).
-  2. **Japanese context** (the example sentence) right under the word.
-  3. At the bottom the **dictionary entry** (translation), the example translation and the note — smaller and calmer in colour.
-- **Normal size, scroll for long answers:** the whole column gets the largest scale that fits the circle, but never below 88% of the base size (word ≈ 17 sp, dictionary ≈ 8 sp). An answer that does not fit at that size keeps the normal size and scrolls down with a finger; soft fades at the edges hint that there is more.
-- **Photo background:** the card photo fills the round screen and stays bright; only the area right behind the text is darkened with a soft cloud, so the answer stays easy to read.
-- **Grading:** small words **Again** («Снова», rating 1) and **Know** («Знаю», rating 3) at the bottom on soft dark clouds; swipe right-to-left = Know, left-to-right = Again (the card follows the finger and the target word lights up).
+- The content takes almost the whole circle: settings, sound (the counter `1/50` on the front) and close are tiny icons at the top arc, with a larger touch area. Text is measured line by line against the circle: short lines may stand high under the arc, long ones use the wide middle, so the type is as large as the screen allows.
+- **Front:** the word, bold and large. Tap the screen or **Ответ** to reveal. Sound is not generated or played on the front.
+- **Back**, two pages:
+  1. **Word** with furigana above it (orange) and its **meaning**, in the largest type that fits the circle.
+  2. Swipe up: the **Japanese example**, its translation and the note. A longer page scrolls. Two dots on the right show the page.
+- **Photo background:** the card photo fills the round screen and stays bright (only a 14% veil, 36% behind the example). The text has a black outline and a soft shadow, like film subtitles, so it is readable on any picture.
+- **Grading:** two small buttons at the bottom arc, **Again** («Снова», rating 1) and **Know** («Знаю», rating 3), never over the text; swipe right-to-left = Know, left-to-right = Again (the card follows the finger and the target word lights up).
 - **Wrist gestures:** shake shows the answer on the front and means Know on the back; a quick flick toward the face means Know, away means Again. A live hint at the top shows what the watch feels.
 - **Sound** (back side only): the speaker button repeats the answer sound; it plays automatically when the answer opens if auto-sound is on in your Naminori account. Anki cards use their own recordings (`audioExample`) with `/api/v1/audio` speech synthesis as a fallback.
 - The screen stays on while reviewing.
@@ -70,32 +68,32 @@ Gear button next to the close cross (saved immediately in `SharedPreferences`, k
 - **Furigana on top** — reading above the word or under it.
 - **Wrist gestures** on/off, with a live test line (shake dots, flick percentage, last fired action).
 - Back side blocks: furigana, translation, note, example, example translation, **Photo background**.
-- Check mark or system Back closes the panel.
+- The top «Карточка» button or system Back closes the panel.
 
 ### Done
 - Orange check ring, how many cards were reviewed in the session. If cards are still due — **Continue** with the remaining count, otherwise **Home**.
 
 ### Offline deck
 - Downloads the selected deck into the watch memory: the day queue, all started cards of the deck and all their photos and audio (for the 人間合格 deck: 8 315 cards and 2 606 files, ≈ 50 MB).
-- Panel «Offline deck»: live counters (cards, files, MB, progress bar), **Cancel**, after the download **Refresh** and **Delete**. Refresh fetches only what is missing.
+- Panel «Offline deck»: live counters (cards, files, MB, progress bar), **Cancel**, after the download **Refresh** and **Delete** (asks for a second tap). Refresh fetches only what is missing.
 - Without a network the home screen switches to the saved deck by itself; **Review** runs through the saved queue, **Again** returns the card later in the same session (up to 2 times), photos and audio play from the watch.
 - Ratings of offline reviews are queued («waiting for network N») and sent when the connection returns; then the saved deck refreshes itself.
 - The screen is kept on while downloading (otherwise the system freezes background work).
 
 ### Watch tile
-- Wear Tiles tile **Naminori**: big due count, selected deck name and an orange **Review** button.
+- Wear Tiles tile **Naminori**: big due count, selected deck name and an orange **Review** button along the bottom arc.
 - Tapping the tile opens the app and starts reviewing at once (`MainActivity.EXTRA_QUICK_REVIEW`); with nothing due it opens the home screen.
 - The tile reads a snapshot stored in `SharedPreferences` and refreshes it in the background via `/api/v1/due` (fresh for 30 minutes).
 - Add it on the watch: swipe left from the watch face → scroll to **Add tiles** → choose **Naminori**.
 
 ## Install
 
-1. Download the APK from [Releases](https://github.com/Daii1414/naminori-watch/releases/latest) (`NaminoriWatch-0.10.0.apk`, Wear OS 3+).
+1. Download the APK from [Releases](https://github.com/Daii1414/naminori-watch/releases/latest) (`NaminoriWatch-0.11.0.apk`, Wear OS 3+).
 2. Install it over ADB (wireless debugging must be on):
 
 ```bash
 adb connect <watch-ip>:<port>
-adb -s <watch-ip>:<port> install -r NaminoriWatch-0.10.0.apk
+adb -s <watch-ip>:<port> install -r NaminoriWatch-0.11.0.apk
 adb -s <watch-ip>:<port> shell monkey -p com.nagi.naminori.watch 1
 ```
 
@@ -119,6 +117,8 @@ Requirements: JDK 17+ and Android SDK platform 37. Set `ANDROID_HOME` (or `sdk.d
 
 `compileSdk 37`, `minSdk 30` (Wear OS 3), Compose BOM 2026.09.00, `androidx.wear:wear-input:1.2.0`, `androidx.wear.tiles:tiles:1.6.2` + `androidx.wear.protolayout:protolayout:1.4.2`. Inter (Regular / SemiBold / Bold) is bundled in `res/font`; Chinese and Japanese glyphs come from the system Noto Sans CJK. Release builds are signed with the local debug keystore (personal sideload).
 
+`./gradlew :app:testDebugUnitTest` renders every screen and the tile at 450 × 450 px into `app/build/screens` (no watch, token or network needed).
+
 ## Project layout
 
 ```
@@ -136,6 +136,7 @@ app/src/main/java/com/nagi/naminori/watch/
   Store.kt               token, selected deck, offline rating queue, rv_* settings, tile snapshot
   Theme.kt               palette (black, white alpha steps, Flame), Inter, bezel arc,
                          segmented bar, ring, buttons, chevron, heatmap
+  Round.kt               round geometry: 212 dp grid, bands along the ring, circle scroll
   Screens.kt             screens: Today, Stats, Decks, Review, Done, Token; text fitting
 ```
 

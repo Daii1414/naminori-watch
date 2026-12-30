@@ -8,7 +8,6 @@ import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DimensionBuilders.dp
 import androidx.wear.protolayout.DimensionBuilders.expand
 import androidx.wear.protolayout.DimensionBuilders.sp
-import androidx.wear.protolayout.DimensionBuilders.wrap
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.Box
 import androidx.wear.protolayout.LayoutElementBuilders.Column
@@ -76,7 +75,7 @@ class NaminoriTileService : TileService() {
             .build()
     }
 
-    /** Tile layout in the app style: black background, big white number, orange pill button. */
+    /** Tile layout in the app style: black background, big white number, orange button along the bottom arc. */
     private fun tile(
         ctx: Context,
         title: String?,
@@ -92,58 +91,50 @@ class NaminoriTileService : TileService() {
         val action = ActionBuilders.launchAction(ComponentName(ctx, MainActivity::class.java), extras)
 
         val col = Column.Builder()
-            .setWidth(wrap())
+            .setWidth(expand())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .addContent(text(big, if (numeric) 42f else 26f, INK, bold = true))
-        if (!caption.isNullOrBlank()) {
-            col.addContent(gap(1f))
-            col.addContent(text(caption, 11.5f, MUTED))
-        }
+            .addContent(text(big, if (!numeric) 34f else if (big.length <= 5) 56f else 46f, INK, bold = true))
+        if (!caption.isNullOrBlank()) col.addContent(text(caption, 14f, SUBTLE, maxLines = 2))
         if (!label.isNullOrBlank()) {
-            col.addContent(gap(4f))
-            col.addContent(text(label, 10.5f, SUBTLE))
+            col.addContent(gap(3f))
+            col.addContent(text(label, 13f, INK))
         }
-        col.addContent(gap(9f))
-        col.addContent(
-            Box.Builder()
-                .setModifiers(
-                    ModifiersBuilders.Modifiers.Builder()
-                        .setBackground(
-                            ModifiersBuilders.Background.Builder()
-                                .setColor(argb(ACCENT))
-                                .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(40f)).build())
-                                .build()
-                        )
-                        .setPadding(
-                            ModifiersBuilders.Padding.Builder()
-                                .setStart(dp(20f))
-                                .setEnd(dp(20f))
-                                .setTop(dp(7f))
-                                .setBottom(dp(7f))
-                                .build()
-                        )
-                        .build()
-                )
-                .addContent(text(button, 14.5f, ON_ACCENT, bold = true))
-                .build()
-        )
-
-        return Box.Builder()
+        val info = Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
+            .setModifiers(
+                ModifiersBuilders.Modifiers.Builder()
+                    .setPadding(
+                        ModifiersBuilders.Padding.Builder().setStart(dp(12f)).setEnd(dp(12f)).setBottom(dp(9f)).build()
+                    )
+                    .build()
+            )
+            .addContent(col.build())
+            .build()
+        // The button is the whole bottom of the screen: the round display cuts it to a segment.
+        val edge = Box.Builder()
+            .setWidth(expand())
+            .setHeight(dp(58f))
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_TOP)
+            .setModifiers(
+                ModifiersBuilders.Modifiers.Builder()
+                    .setBackground(ModifiersBuilders.Background.Builder().setColor(argb(ACCENT)).build())
+                    .setPadding(ModifiersBuilders.Padding.Builder().setTop(dp(12f)).build())
+                    .build()
+            )
+            .addContent(text(button, 19f, ON_ACCENT, bold = true))
+            .build()
+
+        return Column.Builder()
+            .setWidth(expand())
+            .setHeight(expand())
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(ModifiersBuilders.Background.Builder().setColor(argb(BG)).build())
-                    .setPadding(
-                        ModifiersBuilders.Padding.Builder()
-                            .setStart(dp(12f))
-                            .setEnd(dp(12f))
-                            .setTop(dp(12f))
-                            .setBottom(dp(12f))
-                            .build()
-                    )
                     .setClickable(
                         ModifiersBuilders.Clickable.Builder()
                             .setId("open")
@@ -154,7 +145,8 @@ class NaminoriTileService : TileService() {
                     )
                     .build()
             )
-            .addContent(col.build())
+            .addContent(info)
+            .addContent(edge)
             .build()
     }
 
@@ -184,7 +176,6 @@ class NaminoriTileService : TileService() {
 
         private val BG = 0xFF000000.toInt()
         private val INK = 0xFFFFFFFF.toInt()
-        private val MUTED = 0x8CFFFFFF.toInt()
         private val SUBTLE = 0xADFFFFFF.toInt()
         private val ACCENT = 0xFFF08A2C.toInt()
         private val ON_ACCENT = 0xFF140A03.toInt()
