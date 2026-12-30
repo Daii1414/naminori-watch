@@ -11,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -788,28 +789,35 @@ fun ReviewScreen(state: UiState, vm: AppViewModel) {
     val revealedNow by rememberUpdatedState(state.revealed)
     val settingsNow by rememberUpdatedState(showSettings)
     val gesturesOn = state.review.gestures
-    // Live gesture state for the on-screen hint; `confirm` tells what a gesture just did.
-    var gesture by remember { mutableStateOf(GestureStatus()) }
-    var confirm by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    // Quick translucent badge over the screen after «Знаю» or «Снова»; it does not block taps.
+    var verdict by remember { mutableStateOf<Int?>(null) }
+    var verdictSeq by remember { mutableStateOf(0) }
+    val verdictAlpha = remember { Animatable(0f) }
+    val answer: (Int) -> Unit = { rating ->
+        verdict = rating
+        verdictSeq++
+        vm.grade(rating)
+    }
+    LaunchedEffect(verdictSeq) {
+        if (verdictSeq > 0) {
+            val mine = verdictSeq
+            verdictAlpha.snapTo(0.35f)
+            verdictAlpha.animateTo(1f, tween(60))
+            delay(170)
+            verdictAlpha.animateTo(0f, tween(140))
+            if (verdictSeq == mine) verdict = null
+        }
+    }
     DisposableEffect(gesturesOn) {
         if (!gesturesOn) {
             onDispose { }
         } else {
-            fun say(text: String) {
-                confirm = ((confirm?.first ?: 0) + 1) to text
-            }
             val g = WristGestures(
                 context,
                 onShake = {
                     if (!settingsNow) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (revealedNow) {
-                            vm.grade(3)
-                            say("✓ Тряска → Знаю")
-                        } else {
-                            vm.reveal()
-                            say("✓ Тряска → ответ")
-                        }
+                        if (revealedNow) answer(3) else vm.reveal()
                     }
                 },
                 onFlick = { dir ->
@@ -817,27 +825,14 @@ fun ReviewScreen(state: UiState, vm: AppViewModel) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (revealedNow) {
                             // dir > 0 = face tips down/away, dir < 0 = face tips up/toward.
-                            vm.grade(if (dir > 0) 1 else 3)
-                            say(if (dir > 0) "✓ Флик → Снова" else "✓ Флик → Знаю")
-                        } else {
-                            vm.reveal()
-                            say("✓ Флик → ответ")
-                        }
+                            answer(if (dir > 0) 1 else 3)
+                        } else vm.reveal()
                     }
                 },
-                onStatus = { gesture = it }
+                onStatus = {}
             )
             g.start()
-            onDispose {
-                g.stop()
-                gesture = GestureStatus()
-            }
-        }
-    }
-    LaunchedEffect(confirm) {
-        if (confirm != null) {
-            delay(1100)
-            confirm = null
+            onDispose { g.stop() }
         }
     }
     // Photo of the card (Anki rich.image): loaded while the question is on screen and
@@ -894,10 +889,10 @@ fun ReviewScreen(state: UiState, vm: AppViewModel) {
                         val v = drag.value
                         if (v <= -thresholdPx) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            vm.grade(3)
+                            answer(3)
                         } else if (v >= thresholdPx) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            vm.grade(1)
+                            answer(1)
                         } else {
                             scope.launch { settle() }
                         }
@@ -947,98 +942,84 @@ fun ReviewScreen(state: UiState, vm: AppViewModel) {
             }
         }
 
-        // While a gesture is in progress its target word lights up, like during a swipe.
-        val liveDir = when {
-            gesture.flick < -0.1f -> -1     // флик к себе → «Знаю»
-            gesture.flick > 0.1f -> 1       // флик от себя → «Снова»
-            gesture.shake > 0 -> -1         // shake on the back = «Знаю»
-            else -> 0
-        }
-        val activeDir = if (dragDir != 0) dragDir else liveDir
+        // During a swipe the target word lights up and shows where the card will go.
         if (state.revealed) {
-            GradeButton("Снова", left = true, color = if (activeDir > 0) Ink else PlateHi, textColor = if (activeDir > 0) Bg else Ink) { vm.grade(1) }
-            GradeButton("Знаю", left = false, color = if (activeDir < 0) AccentBright else Accent, textColor = OnAccent) { vm.grade(3) }
+            GradeButton("Снова", left = true, color = if (dragDir > 0) Ink else PlateHi, textColor = if (dragDir > 0) Bg else Ink) { answer(1) }
+            GradeButton("Знаю", left = false, color = if (dragDir < 0) AccentBright else Accent, textColor = OnAccent) { answer(3) }
         }
 
         // Tiny controls along the top arc: settings, sound (or the counter on the front), close.
-        // While a gesture is felt (or has just fired) the same place shows the live hint.
         val playing = state.audioPlaying != null
-        val hintText = confirm?.second ?: liveGestureText(gesture)
-        if (hintText != null) {
-            Band(top = CapTop, bottom = 28f, onClick = {}, enabled = false, label = hintText) {
-                StyledText(
-                    text = hintText,
-                    size = 9.sp,
-                    color = AccentBright,
-                    weight = FontWeight.Bold,
-                    maxLines = 1,
-                    lineHeight = 11.sp,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
+        RimIcon(x = -32f, y = 18f, label = "Настройки карточки", onClick = { vm.stopAudio(); showSettings = true }) {
+            GearIcon(color = Ink, width = 9.dp)
+        }
+        if (state.revealed && sideClip != null) {
+            RimIcon(x = 0f, y = 14f, label = "Повторить звук", onClick = { vm.replayCardAudio() }) {
+                SpeakerIcon(color = if (playing) AccentBright else Ink, playing = playing, width = 10.dp)
             }
         } else {
-            RimIcon(x = -32f, y = 18f, label = "Настройки карточки", onClick = { vm.stopAudio(); showSettings = true }) {
-                GearIcon(color = Ink, width = 9.dp)
-            }
-            if (state.revealed && sideClip != null) {
-                RimIcon(x = 0f, y = 14f, label = "Повторить звук", onClick = { vm.replayCardAudio() }) {
-                    SpeakerIcon(color = if (playing) AccentBright else Ink, playing = playing, width = 10.dp)
-                }
-            } else {
-                StyledText(
-                    text = "${state.index + 1}/${state.queue.size}",
-                    size = 8.5.sp,
-                    color = Subtle,
-                    weight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    lineHeight = 10.sp,
-                    shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 1f), 5f),
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 9.dp)
-                )
-            }
-            RimIcon(x = 32f, y = 18f, label = "Закрыть", onClick = { vm.closeReview() }) {
-                CrossIcon(color = Ink, width = 7.5.dp)
-            }
+            StyledText(
+                text = "${state.index + 1}/${state.queue.size}",
+                size = 8.5.sp,
+                color = Subtle,
+                weight = FontWeight.SemiBold,
+                maxLines = 1,
+                lineHeight = 10.sp,
+                shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 1f), 5f),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 9.dp)
+            )
+        }
+        RimIcon(x = 32f, y = 18f, label = "Закрыть", onClick = { vm.closeReview() }) {
+            CrossIcon(color = Ink, width = 7.5.dp)
         }
 
         if (showSettings) {
-            ReviewSettingsPanel(prefs = state.review, gesture = gesture, onChange = { vm.updateReviewPrefs(it) }, onClose = { showSettings = false })
+            ReviewSettingsPanel(prefs = state.review, onChange = { vm.updateReviewPrefs(it) }, onClose = { showSettings = false })
         }
 
         BezelProgress(
             progress = (state.index.toFloat() / state.queue.size).coerceIn(0f, 1f),
             modifier = Modifier.fillMaxSize()
         )
-    }
-}
 
-/** Text about a gesture in progress: what the watch feels and where it leads. */
-private fun liveGestureText(s: GestureStatus): String? {
-    if (s.flick != 0f) {
-        // Negative = flick toward the face = «Знаю»; positive = flick away = «Снова».
-        return "Флик → ${if (s.flick < 0f) "Знаю" else "Снова"} ${gesturePct(s.flick)}"
-    }
-    if (s.shake > 0) {
-        val n = s.shake.coerceIn(0, 3)
-        return "Тряска " + "●".repeat(n) + "○".repeat(3 - n)
-    }
-    return null
-}
-
-private fun gesturePct(v: Float): String = "${(abs(v).coerceIn(0f, 1f) * 10).roundToInt() * 10}%"
-
-/** Line in the settings panel: live gesture test (nothing is graded while it is open). */
-private fun panelGestureText(s: GestureStatus): String? {
-    if (s.fired.isNotEmpty()) {
-        val what = when (s.fired) {
-            "shake" -> "Тряска"
-            "flick+" -> "Флик → Снова"
-            "flick-" -> "Флик → Знаю"
-            else -> ""
+        // Bright compact pill while the card flips: orange «✓ Знаю», white «↻ Снова».
+        verdict?.let { rating ->
+            val know = rating == 3
+            val fill = if (know) Accent else Ink
+            val ink = if (know) OnAccent else Bg
+            Box(
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = verdictAlpha.value },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(fill)
+                        .border(2.dp, if (know) AccentBright else Ink, RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StyledText(
+                        text = if (know) "✓" else "↻",
+                        size = 14.sp,
+                        weight = FontWeight.Bold,
+                        color = ink,
+                        maxLines = 1,
+                        lineHeight = 16.sp
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    StyledText(
+                        text = if (know) "Знаю" else "Снова",
+                        size = 14.sp,
+                        weight = FontWeight.Bold,
+                        color = ink,
+                        maxLines = 1,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
         }
-        if (what.isNotEmpty()) return "✓ $what"
     }
-    return liveGestureText(s)
 }
 
 // ---------------------------------------------------------------- Review card
@@ -1425,7 +1406,7 @@ private fun ScrollCard(blocks: List<FitBlock>, scale: Float, bottom: Float, outl
 
 /** Review-time settings: font size and bold, furigana, and which answer blocks to show. */
 @Composable
-private fun ReviewSettingsPanel(prefs: ReviewPrefs, gesture: GestureStatus, onChange: (ReviewPrefs) -> Unit, onClose: () -> Unit) {
+private fun ReviewSettingsPanel(prefs: ReviewPrefs, onChange: (ReviewPrefs) -> Unit, onClose: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1455,21 +1436,6 @@ private fun ReviewSettingsPanel(prefs: ReviewPrefs, gesture: GestureStatus, onCh
             ToggleRow("Жирный шрифт", prefs.bold) { onChange(prefs.copy(bold = it)) }
             ToggleRow("Фуригана сверху", prefs.furiganaTop) { onChange(prefs.copy(furiganaTop = it)) }
             ToggleRow("Жесты запястья", prefs.gestures) { onChange(prefs.copy(gestures = it)) }
-            // Live test line: move your wrist right here and watch what the detector sees.
-            val test = panelGestureText(gesture)
-            StyledText(
-                text = test ?: "Тряхни или мотни кистью",
-                size = 12.sp,
-                weight = FontWeight.SemiBold,
-                color = when {
-                    gesture.fired.isNotEmpty() -> AccentBright
-                    test != null -> Accent
-                    else -> Subtle
-                },
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(RowWidthDp.dp).padding(vertical = 5.dp)
-            )
             StyledText(
                 text = "Обратная сторона",
                 size = 13.sp,
